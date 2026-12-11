@@ -1,0 +1,2 @@
+# Laufzeit (geprüft am 10.12.2026: Release 01.12.2026, keine bekannten Schwachstellen laut PyPI)
+streamlit==1.68.0

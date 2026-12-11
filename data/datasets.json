@@ -1,0 +1,1198 @@
+[
+  {
+    "abbreviation": "AnaCredit",
+    "name": "Analytical Credit Datasets",
+    "periodicity": "Monthly",
+    "start_year": 2018,
+    "start_month": 9,
+    "end_year": 2024,
+    "identifiers": [
+      "RIAD"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/analytical-credit-datasets-anacredit-german-part-856224",
+    "category": "Banks",
+    "availableTo": "All",
+    "parts": [
+      {
+        "abbreviation": "anacredit_instruments",
+        "description": "This is the main table for users of the dataset. It consolidates information on the instruments but not on the collateral, and includes one row per creditor-debtor combination per instrument (per reporting month)."
+      },
+      {
+        "abbreviation": "anacredit_protections_by_provider",
+        "description": "Contains information on the collateral and collateral providers."
+      },
+      {
+        "abbreviation": "anacredit_protections_instruments",
+        "description": "Contains aggregated information on collateral at the instrument level."
+      }
+    ]
+  },
+  {
+    "abbreviation": "AUSTA",
+    "name": "External position of banks",
+    "periodicity": "Monthly",
+    "start_year": 2002,
+    "start_month": 3,
+    "end_year": 2024,
+    "identifiers": [
+      "BAID",
+      "SYSNR"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/austa-618018",
+    "category": "Banks",
+    "availableTo": "All",
+    "parts": [
+      {
+        "abbreviation": "AUSTA-NAT",
+        "description": "Domestic institutes."
+      },
+      {
+        "abbreviation": "AUSTA-FIL",
+        "description": "Branches and subsidiaries abroad."
+      },
+      {
+        "abbreviation": "AUSTA-CON",
+        "description": "Consolidated institutes (assets)."
+      }
+    ]
+  },
+  {
+    "abbreviation": "BAKIS-M",
+    "name": "Credit register of loans of €1.0 million or more (MioEvidenz, Millionenkreditevidenz)",
+    "periodicity": "Quarterly",
+    "start_year": 2002,
+    "start_quartal": 1,
+    "identifiers": [],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Secure onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/million-loans-842926",
+    "category": "Banks",
+    "availableTo": "All",
+    "extraSchemaKey": "bakisVariableSelection",
+    "extraRendererKey": "bakisVariableSelection",
+    "extraFields": [
+      {
+        "name": "observation_from",
+        "type": "integer",
+        "label": "Observation period from (YYYY)",
+        "placeholder": "e.g. 2010",
+        "row": "observation_period",
+        "col": 6,
+        "required": true,
+        "min": 2002,
+        "max": 2026
+      },
+      {
+        "name": "observation_to",
+        "type": "integer",
+        "label": "Observation period to (YYYY)",
+        "placeholder": "e.g. 2023",
+        "row": "observation_period",
+        "col": 6,
+        "required": true,
+        "min": 2002,
+        "max": 2026
+      },
+      {
+        "name": "lending_scope",
+        "type": "select",
+        "label": "Which lending should be included?",
+        "col": 12,
+        "required": true,
+        "options": [
+          {
+            "label": "External: lending outside a lender's group",
+            "value": "external"
+          },
+          {
+            "label": "Internal: lending within a lender's group",
+            "value": "internal"
+          },
+          {
+            "label": "Total: sum of internal and external debt",
+            "value": "total"
+          }
+        ]
+      },
+      {
+        "name": "frequency",
+        "type": "select",
+        "label": "Frequency",
+        "col": 12,
+        "required": true,
+        "options": [
+          {
+            "label": "Quarterly",
+            "value": "quarterly"
+          },
+          {
+            "label": "Half-yearly",
+            "value": "half_yearly"
+          },
+          {
+            "label": "Yearly",
+            "value": "yearly"
+          }
+        ]
+      },
+      {
+        "name": "aggregation_lenders",
+        "type": "select",
+        "label": "Level of aggregation - lenders",
+        "helpText": "How granular do you want your data to be?",
+        "col": 12,
+        "options": [
+          {
+            "label": "Single borrowers",
+            "value": "single_borrowers"
+          },
+          {
+            "label": "Single borrower units",
+            "value": "single_borrower_units"
+          },
+          {
+            "label": "Country level",
+            "value": "country_level"
+          },
+          {
+            "label": "Economic sector level",
+            "value": "economic_sector_level"
+          },
+          {
+            "label": "Legal form level",
+            "value": "legal_form_level"
+          },
+          {
+            "label": "Other (please specify)",
+            "value": "other"
+          }
+        ]
+      },
+      {
+        "name": "aggregation_lenders_other",
+        "type": "text",
+        "label": "Please specify the other lender aggregation level",
+        "col": 12,
+        "required": true
+      },
+      {
+        "name": "aggregation_borrowers",
+        "type": "select",
+        "label": "Level of aggregation - borrowers",
+        "helpText": "How granular do you want your data to be?",
+        "col": 12,
+        "options": [
+          {
+            "label": "Single borrowers",
+            "value": "single_borrowers"
+          },
+          {
+            "label": "Single borrower units",
+            "value": "single_borrower_units"
+          },
+          {
+            "label": "Country level",
+            "value": "country_level"
+          },
+          {
+            "label": "Economic sector level",
+            "value": "economic_sector_level"
+          },
+          {
+            "label": "Legal form level",
+            "value": "legal_form_level"
+          },
+          {
+            "label": "Other (please specify)",
+            "value": "other"
+          }
+        ]
+      },
+      {
+        "name": "aggregation_borrowers_other",
+        "type": "text",
+        "label": "Please specify the other borrower aggregation level",
+        "col": 12,
+        "required": true
+      },
+      {
+        "name": "immediate_or_ultimate",
+        "type": "select",
+        "label": "Immediate or Ultimate",
+        "col": 12,
+        "required": true,
+        "options": [
+          {
+            "label": "Ultimate: assignment to a particular country based on the country of the single borrower unit",
+            "value": "ultimate"
+          },
+          {
+            "label": "Immediate: assignment to a particular country based on the country of the borrower",
+            "value": "immediate"
+          }
+        ]
+      },
+      {
+        "name": "lender_group_classification",
+        "type": "textarea",
+        "label": "Old / new classification of lender groups and single borrower units",
+        "helpText": "Do you want to use the old classification of lender groups and single borrower units? For example: according to the new classification, NordLB is assigned to the lender group \"Federal State Lower Saxony\". The choice will be applied to the entire dataset.",
+        "col": 12,
+        "rows": 3
+      },
+      {
+        "name": "borrower_selection_criteria",
+        "type": "select",
+        "label": "Selection criteria – borrowers",
+        "helpText": "Do you only want to include certain borrowers?",
+        "col": 12,
+        "props": {
+          "isMulti": true
+        },
+        "options": [
+          {
+            "label": "Certain legal forms",
+            "value": "certain_legal_forms"
+          },
+          {
+            "label": "Countries",
+            "value": "countries"
+          },
+          {
+            "label": "Economic sectors",
+            "value": "economic_sectors"
+          },
+          {
+            "label": "Other (please specify)",
+            "value": "other"
+          }
+        ]
+      },
+      {
+        "name": "borrower_selection_criteria_other",
+        "type": "text",
+        "label": "Please specify the other borrower selection criteria",
+        "col": 12,
+        "required": true
+      },
+      {
+        "name": "remarks_comments",
+        "type": "textarea",
+        "label": "Remarks / comments",
+        "helpText": "Space for additional requirements not captured in the previous columns.",
+        "col": 12,
+        "rows": 3
+      }
+    ]
+  },
+  {
+    "abbreviation": "BAKIS-W",
+    "name": "Bankaufsichtliches Informationsystem Wirtschaftsdaten",
+    "periodicity": "Quarterly",
+    "start_year": 2002,
+    "start_quartal": 1,
+    "identifiers": [],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Secure onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [],
+    "requiredDocuments": [
+      {
+        "type": "Excel",
+        "name": "Anforderungsübersicht_Bankaufsichtliche_Wirtschaftsdaten_v1.xlsx",
+        "url": "https://favis.inet.bundesbank.de/otcs/cs.exe/app/nodes/443253988",
+        "digital": true,
+        "required_per": "project"
+      }
+    ],
+    "category": "Banks",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "VJKRE",
+    "name": "Quarterly borrowers statistics",
+    "periodicity": "Quarterly",
+    "start_year": 1999,
+    "identifiers": [
+      "BAID",
+      "SYSNR"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/vjkre-618014",
+    "category": "Banks",
+    "availableTo": "All",
+    "end_year": 2024
+  },
+  {
+    "abbreviation": "ZISTA",
+    "name": "MFI interest rate statistics",
+    "periodicity": "Quarterly",
+    "start_year": 2003,
+    "start_quartal": 1,
+    "end_year": 2025,
+    "identifiers": [
+      "BAID",
+      "SYSNR"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/zista-618036",
+    "category": "Banks",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "GuV",
+    "name": "Banks' profit and loss accounts",
+    "periodicity": "Monthly",
+    "start_year": 1999,
+    "end_year": 2024,
+    "identifiers": [
+      "BAID",
+      "SYSNR"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/guv-618032",
+    "category": "Banks",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "BLS",
+    "name": "Bank Lending Survey for Germany",
+    "periodicity": "Quarterly",
+    "start_year": 2003,
+    "start_quartal": 1,
+    "end_year": 2005,
+    "end_month": 7,
+    "identifiers": [
+      "SYSNR",
+      "BAID"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "Vo"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/bls-618048",
+    "category": "Banks",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "MaMFI",
+    "name": "Selected master data for MFIs",
+    "periodicity": "Bi-annual",
+    "start_year": 1999,
+    "start_quartal": 1,
+    "end_year": 2025,
+    "identifiers": [
+      "SYSNR",
+      "BAID"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/mamfi-749540",
+    "category": "Banks",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "MaMFI-FIL",
+    "name": "Selected master data for foreign affiliates of MFIs",
+    "periodicity": "Bi-annual",
+    "start_year": 1999,
+    "end_year": 2025,
+    "identifiers": [
+      "SYSNR",
+      "BAID"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/mamfi-749540",
+    "category": "Banks",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "BISTA-MOF",
+    "name": "Monthly balance sheet statistics (Multi Office Institutes)",
+    "periodicity": "Annual",
+    "start_year": 1999,
+    "end_year": 2024,
+    "identifiers": [
+      "SYSNR",
+      "BAID"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/bista-617998",
+    "category": "Banks",
+    "availableTo": "All",
+    "parts": [
+      {
+        "abbreviation": "BISTA-HV",
+        "description": "Main form."
+      },
+      {
+        "abbreviation": "BISTA-A",
+        "description": "A – Loans and advances and liabilities to banks (MFIs)."
+      },
+      {
+        "abbreviation": "BISTA-B",
+        "description": "B – Loans and advances to non-banks (non-MFIs)."
+      },
+      {
+        "abbreviation": "BISTA-C",
+        "description": "C – Liabilities to non-banks (non-MFIs)."
+      },
+      {
+        "abbreviation": "BISTA-D",
+        "description": "D – Saving deposits."
+      },
+      {
+        "abbreviation": "BISTA-E",
+        "description": "E – Securities."
+      },
+      {
+        "abbreviation": "BISTA-F",
+        "description": "F – Supplementary data for institutions which issue bearer debt securities."
+      }
+    ]
+  },
+  {
+    "abbreviation": "BISTA-DOM",
+    "name": "Monthly balance sheet statistics",
+    "periodicity": "Annual",
+    "start_year": 1999,
+    "end_year": 2024,
+    "identifiers": [
+      "SYSNR",
+      "BAID"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "availableTo": "All",
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/bista-617998",
+    "category": "Banks",
+    "parts": [
+      {
+        "abbreviation": "BISTA-HV",
+        "description": "Main form."
+      },
+      {
+        "abbreviation": "BISTA-A",
+        "description": "A – Loans and advances and liabilities to banks (MFIs)."
+      },
+      {
+        "abbreviation": "BISTA-B",
+        "description": "B – Loans and advances to non-banks (non-MFIs)."
+      },
+      {
+        "abbreviation": "BISTA-C",
+        "description": "C – Liabilities to non-banks (non-MFIs)."
+      },
+      {
+        "abbreviation": "BISTA-D",
+        "description": "D – Saving deposits."
+      },
+      {
+        "abbreviation": "BISTA-E",
+        "description": "E – Securities."
+      },
+      {
+        "abbreviation": "BISTA-F",
+        "description": "F – Supplementary data for institutions which issue bearer debt securities."
+      },
+      {
+        "abbreviation": "BISTA-H",
+        "description": "H – Supplementary data on liabilities and own debt securities and for minimum reserve purposes."
+      },
+      {
+        "abbreviation": "BISTA-I",
+        "description": "I – Claims and liabilities related to derivative financial instruments of the trading portfolio."
+      },
+      {
+        "abbreviation": "BISTA-L",
+        "description": "L – Irrevocable lending commitments."
+      }
+    ]
+  },
+  {
+    "abbreviation": "IFS-Base",
+    "name": "Investment Funds Statistics",
+    "periodicity": "Bi-annual",
+    "start_year": 2009,
+    "start_month": 9,
+    "end_year": 2025,
+    "end_month": 6,
+    "identifiers": [
+      "SYSNR",
+      "BAID",
+      "ISIN"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/ifs-base-618058",
+    "category": "Securities",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "SHS-Base plus",
+    "name": "Securities Holdings Statistics (German)",
+    "periodicity": "Monthly",
+    "identifiers": [
+      "SYSNR",
+      "BAID",
+      "ISIN"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "start_year": 2005,
+    "start_month": 12,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/resource/blob/896660/46f4bed7f73f962b18b4d2b6972d9b83/472B63F073F071307366337C94F8C870/2025-05-shsb-data.pdf",
+    "category": "Securities",
+    "parts": [
+      {
+        "abbreviation": "SHS-CH",
+        "description": "Customer Holdings."
+      },
+      {
+        "abbreviation": "SHS-OH",
+        "description": "Own Holdings."
+      }
+    ],
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "SHS-DB",
+    "name": "Securities Holdings Statistics",
+    "periodicity": "Quarterly",
+    "start_year": 2013,
+    "start_quartal": 4,
+    "identifiers": [
+      "ISIN"
+    ],
+    "identifier_availabilities": [
+      "Anonymized"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "availableTo": "Internal",
+    "requiredRegistration": [
+      "Darwin"
+    ],
+    "category": "Securities",
+    "parts": [
+      {
+        "abbreviation": "SHS-S",
+        "description": "Sector holdings"
+      },
+      {
+        "abbreviation": "SHS-G",
+        "description": "Group Holdings"
+      }
+    ]
+  },
+  {
+    "abbreviation": "iMIR",
+    "name": "Individual MFI Interest Rate Statistics",
+    "periodicity": "Monthly",
+    "start_year": 2003,
+    "identifiers": [
+      "LEI"
+    ],
+    "identifier_availabilities": [
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "availableTo": "Internal",
+    "requiredRegistration": [
+      "Darwin"
+    ],
+    "category": "Banks"
+  },
+  {
+    "abbreviation": "JANIKA",
+    "name": "Annual financial statements of non-financial corporations",
+    "periodicity": "Monthly",
+    "start_year": 1997,
+    "end_year": 2023,
+    "identifiers": [
+      "LEI"
+    ],
+    "identifier_availabilities": [
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "availableTo": "Internal",
+    "requiredRegistration": [
+      "S"
+    ],
+    "category": "Enterprises"
+  },
+  {
+    "abbreviation": "CSDB",
+    "name": "Centralised Securities Database",
+    "periodicity": "Monthly",
+    "start_year": 2009,
+    "start_month": 3,
+    "end_year": 2024,
+    "end_month": 11,
+    "identifiers": [
+      "ISIN",
+      "RIAD"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/csdb-769890",
+    "category": "Securities",
+    "availableTo": "All",
+    "parts": [
+      {
+        "abbreviation": "SDS-1"
+      },
+      {
+        "abbreviation": "SDS-2"
+      },
+      {
+        "abbreviation": "SDS-3"
+      },
+      {
+        "abbreviation": "SDS-4"
+      }
+    ]
+  },
+  {
+    "abbreviation": "MMSR",
+    "name": "Geldmarktstatistik",
+    "periodicity": "Daily",
+    "start_year": 2016,
+    "start_month": 7,
+    "end_year": 2025,
+    "end_month": 6,
+    "identifiers": [
+      "BAID",
+      "SYSNR",
+      "LEI"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/mmrs-799834",
+    "category": "Securities",
+    "availableTo": "All",
+    "parts": [
+      {
+        "abbreviation": "OIS",
+        "description": "OIS."
+      },
+      {
+        "abbreviation": "FX",
+        "description": "FX."
+      },
+      {
+        "abbreviation": "Secured",
+        "description": "Secured."
+      },
+      {
+        "abbreviation": "Unsecured",
+        "description": "Unsecured."
+      }
+    ]
+  },
+  {
+    "abbreviation": "MiFID",
+    "name": "Markets in Financial Instruments Directive",
+    "periodicity": "Daily",
+    "start_year": 2008,
+    "end_year": 2017,
+    "identifiers": [
+      "ISIN",
+      "LEI"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/mifid-617976",
+    "category": "Securities",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "MiFIR",
+    "name": "Markets in Financial Instruments Regulation",
+    "periodicity": "Daily",
+    "start_year": 2018,
+    "start_month": 1,
+    "identifiers": [
+      "ISIN",
+      "LEI"
+    ],
+    "identifier_availabilities": [
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "category": "Securities",
+    "availableTo": "Internal"
+  },
+  {
+    "abbreviation": "MiDi",
+    "name": "Microdatabase Direct Investment",
+    "periodicity": "Annual",
+    "start_year": 1999,
+    "identifiers": [
+      "AWMUS_CD"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/midi-618076",
+    "category": "Enterprises",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "SITS",
+    "name": "Statistics on International Trade in Services (SITS) and Transfers",
+    "periodicity": "Monthly",
+    "start_year": 2001,
+    "start_month": 1,
+    "identifiers": [
+      "AWMUS_CD"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/sits-618084",
+    "category": "Enterprises",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "SIFCT",
+    "name": "Statistics on international financial and capital transactions",
+    "periodicity": "Monthly",
+    "start_year": 2001,
+    "start_month": 1,
+    "identifiers": [
+      "AWMUS_CD"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/sifct-831698",
+    "category": "Enterprises",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "AUSTANB",
+    "name": "Foreign status of non-banks",
+    "periodicity": "Monthly",
+    "start_year": 2000,
+    "start_month": 6,
+    "identifiers": [
+      "AWMUS_CD"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/austanb-755930",
+    "category": "Enterprises",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "JANIS-Ustan",
+    "name": "Annual financial statements of non-financial firms",
+    "periodicity": "Annual",
+    "start_year": 1964,
+    "identifiers": [
+      "JANIS_CD",
+      "USTAN_CD"
+    ],
+    "identifier_availabilities": [
+      "Anonymized"
+    ],
+    "accessType": "Secure onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/janis-ustan-618088",
+    "category": "Enterprises",
+    "availableTo": "All",
+    "parts": [
+      {
+        "abbreviation": "JANIS",
+        "description": "Individual financial statements of German non-financial firms."
+      },
+      {
+        "abbreviation": "Ustan",
+        "description": "Corporate balance sheets."
+      }
+    ]
+  },
+  {
+    "abbreviation": "Ida",
+    "name": "Insolvency data of non-financial corporations",
+    "periodicity": "Annual",
+    "start_year": 2007,
+    "identifiers": [
+      "USTAN_CD"
+    ],
+    "identifier_availabilities": [
+      "Anonymized"
+    ],
+    "accessType": "Secure onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [
+      "S"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/ida-837378",
+    "category": "Enterprises",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "BOP-F",
+    "name": "Bundesbank Online Panel – Firms",
+    "periodicity": "Quarterly",
+    "start_year": 2020,
+    "start_month": 6,
+    "identifiers": [
+      "BBK_SAMPLE_KEY"
+    ],
+    "identifier_availabilities": [
+      "Anonymized"
+    ],
+    "accessType": "Remote",
+    "containsPersonalInformation": false,
+    "requiredRegistration": [
+      "6"
+    ],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/bop-f-618166",
+    "category": "Enterprises",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "PHF",
+    "name": "Panel on Household Finances",
+    "periodicity": "Irregular",
+    "start_year": 2010,
+    "end_year": 2023,
+    "identifiers": [],
+    "identifier_availabilities": [
+      "Anonymized"
+    ],
+    "accessType": "Remote",
+    "containsPersonalInformation": false,
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/phf-755932",
+    "category": "Households",
+    "availableTo": "All",
+    "requiredDocuments": [
+      {
+        "type": "PDF",
+        "name": "PHF certification document",
+        "url": "https://www.bundesbank.de/resource/blob/617420/e34b2f55ad4a11701f149cb9291bfb0a/472B63F073F071307366337C94F8C870/phf-certification-document-data.pdf",
+        "helpUrl": "https://www.bundesbank.de/en/bundesbank/research/panel-on-household-finances-phf/data-access-and-data-protection",
+        "digital": false,
+        "required_per": "researcher",
+        "not_required_when": {
+          "author": {
+            "role": "internal"
+          }
+        }
+      }
+    ],
+    "parts": [
+      {
+        "abbreviation": "wave_1",
+        "description": "Wave 1 (2010/11).",
+        "start_year": 2010,
+        "end_year": 2011
+      },
+      {
+        "abbreviation": "wave_2",
+        "description": "Wave 2 (2014).",
+        "start_year": 2014,
+        "end_year": 2014
+      },
+      {
+        "abbreviation": "wave_3",
+        "description": "Wave 3 (2017).",
+        "start_year": 2017,
+        "end_year": 2017
+      },
+      {
+        "abbreviation": "wave_4",
+        "description": "Wave 4 (2021).",
+        "start_year": 2021,
+        "end_year": 2021
+      },
+      {
+        "abbreviation": "wave_5",
+        "description": "Wave 5 (2023).",
+        "start_year": 2023,
+        "end_year": 2023
+      },
+      {
+        "abbreviation": "interim_survey_1",
+        "description": "Interim survey 1 (2019).",
+        "start_year": 2019,
+        "end_year": 2019
+      },
+      {
+        "abbreviation": "interim_survey_2",
+        "description": "Interim survey 2 (2020).",
+        "start_year": 2020,
+        "end_year": 2020
+      }
+    ]
+  },
+  {
+    "abbreviation": "FLS",
+    "name": "OECD/INFE Survey of Adult Financial Literacy Competencies in Germany",
+    "periodicity": "Irregular",
+    "identifiers": [],
+    "start_year": 2010,
+    "identifier_availabilities": [
+      "Anonymized"
+    ],
+    "accessType": "Remote",
+    "containsPersonalInformation": false,
+    "requiredRegistration": [],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/oecd-infe-617222",
+    "category": "Households",
+    "availableTo": "All",
+    "parts": [
+      {
+        "abbreviation": "wave_1",
+        "description": "Wave 1 (2010)."
+      },
+      {
+        "abbreviation": "interim_1",
+        "description": "Interim 1 (2010/16)."
+      },
+      {
+        "abbreviation": "wave_2",
+        "description": "Wave 2 (2016)."
+      },
+      {
+        "abbreviation": "wave_3",
+        "description": "Wave 3 (2019)."
+      },
+      {
+        "abbreviation": "wave_4",
+        "description": "Wave 4 (2022)."
+      }
+    ]
+  },
+  {
+    "abbreviation": "BOP-HH",
+    "name": "Bundesbank Online Panel – Households",
+    "periodicity": "Monthly",
+    "start_year": 2019,
+    "start_month": 4,
+    "identifiers": [],
+    "identifier_availabilities": [
+      "Anonymized"
+    ],
+    "accessType": "Remote",
+    "containsPersonalInformation": false,
+    "requiredRegistration": [],
+    "url": "https://www.bundesbank.de/en/bundesbank/research/rdsc/research-data/bop-hh-757542",
+    "category": "Households",
+    "availableTo": "All"
+  },
+  {
+    "abbreviation": "RWI-GEO-RED",
+    "name": "ImmobilienScout24",
+    "periodicity": "Monthly",
+    "start_year": 2007,
+    "start_month": 1,
+    "end_year": 2025,
+    "end_month": 6,
+    "identifiers": [],
+    "identifier_availabilities": [
+      "Anonymized"
+    ],
+    "accessType": "Remote",
+    "containsPersonalInformation": false,
+    "requiredRegistration": [],
+    "category": "Real estate",
+    "availableTo": "Internal"
+  },
+  {
+    "abbreviation": "PATSTAT",
+    "name": "PATSTAT Global contains bibliographical data relating to more than 100 million patent documents from leading industrialised and developing countries",
+    "periodicity": "Annual",
+    "start_year": 2020,
+    "end_year": 2025,
+    "identifiers": [
+      "PATSTAT_CD"
+    ],
+    "identifier_availabilities": [
+      "Anonymized",
+      "Original"
+    ],
+    "accessType": "Onsite",
+    "containsPersonalInformation": true,
+    "requiredRegistration": [],
+    "category": "Enterprises",
+    "availableTo": "Internal",
+    "url": "https://www.epo.org/en/searching-for-patents/business/patstat"
+  },
+  {
+    "abbreviation": "JANIFU-Geo 3",
+    "name": "Georeferenced variants of the datasets JANIS and USTAN",
+    "periodicity": "Annual",
+    "identifiers": [
+      "JANIS_CD",
+      "USTAN_CD"
+    ],
+    "identifier_availabilities": [
+      "Anonymized"
+    ],
+    "accessType": "Secure onsite",
+    "containsPersonalInformation": true,
+    "start_year": 1997,
+    "end_year": 2024,
+    "requiredRegistration": [
+      "S"
+    ],
+    "category": "Enterprises",
+    "availableTo": "Internal"
+  }
+]

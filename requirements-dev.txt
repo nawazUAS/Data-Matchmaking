@@ -1,0 +1,3 @@
+-r requirements.txt
+# Tests (Release 27.10.2026, keine bekannten Schwachstellen laut PyPI)
+pytest==9.2.0
