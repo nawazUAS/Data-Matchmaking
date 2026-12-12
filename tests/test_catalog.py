@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from matchmaking.catalog import (
+from backend.core.catalog import (
     END_DOKUMENTIERT,
     END_NICHT_DOKUMENTIERT,
     CatalogError,

@@ -1,80 +1,91 @@
-# Data-Matchmaking (MVP)
+# Data-Matchmaking
 
-Seminarprojekt Frankfurt UAS, Gruppe 6. Der Prototyp unterstützt Forschende in Economics und Finance dabei, aus einer Forschungsfrage passende und kombinierbare Datensätze des Bundesbank-Forschungsdatenkatalogs zu finden.
+Seminarprojekt Frankfurt UAS, Gruppe 6. Die Anwendung führt Forschende in Economics und Finance von einer **Forschungsfrage** zu **geeigneten Datensätzen** des Bundesbank-Forschungsdatenkatalogs und zu **dokumentiert kombinierbaren Datensatzkombinationen**.
 
-Das System ist eine **Entscheidungsunterstützung auf Basis von Katalog-Metadaten**. Es gibt keinen Gesamtscore und keine „beste Kombination“; die Auswahl trifft der Forschende.
+Das System ist eine **Entscheidungsunterstützung auf Basis von Katalog-Metadaten**. Es gibt keinen Gesamtscore und keine „beste Kombination“; die Auswahl der Datengrundlage trifft der Forschende.
 
-## Funktionen
+## Workflow
 
-| Nr. | Funktion | Umsetzung |
-|---|---|---|
-| 1 | Datenanforderungen aus der Forschungsfrage ableiten | `matchmaking/question_analysis.py` (regelbasiert, Lexikon in `lexicon.py`). Jede Angabe trägt eine Herkunft: abgeleitet, vom Nutzer ergänzt oder noch unbekannt. Offene Punkte erscheinen als Rückfragen. |
-| 2 | Datensätze finden und bewerten | `search.py` (BM25 und strukturierte Filter), `assessment.py` (acht Dimensionen mit Status und Begründung, kein Gesamtscore). |
-| 3 | Kombinierbarkeit prüfen | `combination.py`. Ebene 1: dokumentierte Verknüpfungsmöglichkeit (direkt, indirekt oder keine erkannt). Ebene 2: Zeit, Periodizität, Einheit, Komplementarität. Ebene 3: empirische Qualität, immer „nicht geprüft“. |
-| 4 | Empfehlung | `recommendation.py` und `app.py`: Treffer, Kombinationen, Gründe, Einschränkungen, fehlende Informationen. |
+1. **Frage**: „Was möchtest du erforschen?“ – Forschungsfrage in natürlicher Sprache.
+2. **Datenbedarf**: Ein Anforderungsprofil (Gegenstand, Informationen, Einheiten, Analyseebene, Zeitraum, Frequenz, Raum, Verknüpfungsbedarf). Jede Angabe zeigt ihre Herkunft (steht in der Frage / abgeleitet / von dir) und ihre Sicherheit. Fehlendes wird als gezielte Rückfrage (höchstens vier) angeboten. Alles ist editierbar.
+3. **Datensätze**: Hybride Suche (BM25 + Embeddings) mit Begründung, Zeitraum, Identifikatoren, Zugang und Prüfstatus je Datensatz.
+4. **Kombinationen**: Direkte und indirekte Verknüpfungspfade (inklusive mehrstufiger Ketten) mit Graphdarstellung, zeitlichen und strukturellen Einschränkungen.
+5. **Empfehlung**: Überschaubare Vorschläge mit Begründung, Einschränkungen und offenen Informationen; weitere relevante Datensätze ohne dokumentierte Verknüpfung bleiben sichtbar (nicht ausgeschlossen).
 
-Nicht umgesetzt: Joins auf Rohdaten, Match Rates, Embeddings oder LLM, Bewertung der Variablenverfügbarkeit (der Katalog enthält kein Variablenverzeichnis). Diese Punkte werden in der Ausgabe ausdrücklich als „unbekannt“ bzw. „nicht geprüft“ ausgewiesen.
+Änderungen im Datenbedarf lassen sich jederzeit vornehmen; die Suche wird dann erneut ausgeführt.
 
-## Installation
+## Installation und Start
 
-Voraussetzung: Python ≥ 3.11 (Streamlit 1.68 verlangt das).
+Voraussetzung: Python ≥ 3.11.
 
 ```bash
 python3.13 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/pip install -r requirements-dev.txt     # nur Laufzeit: requirements.txt
+cp .env.example .env                                 # optional: OPENAI_API_KEY eintragen
+.venv/bin/python -m backend                          # http://127.0.0.1:8000
 ```
 
-`requirements.lock.txt` enthält den genauen Stand aller installierten Pakete.
+Der Server bindet ausschließlich an `127.0.0.1` (Port über `PORT` änderbar). `requirements.lock.txt` enthält den vollständigen, auf Schwachstellen geprüften Stand aller Pakete.
 
-## Start der Oberfläche
+### OpenAI-API konfigurieren
 
-```bash
-.venv/bin/streamlit run app.py
-```
+| Variable | Bedeutung | Standard |
+|---|---|---|
+| `OPENAI_API_KEY` | Key für Forschungsfragenanalyse und Embeddings | – (nicht gesetzt) |
+| `OPENAI_MODEL` | Modell für die Analyse (Structured Outputs) | `gpt-4.1-mini` |
+| `OPENAI_EMBEDDING_MODEL` | Embedding-Modell | `text-embedding-3-small` |
 
-Der Server bindet nur an `127.0.0.1` (`.streamlit/config.toml`) und ist unter http://127.0.0.1:8501 erreichbar.
+Der Key wird nur serverseitig aus der Umgebung oder der lokalen `.env` gelesen (`backend/config.py`). Er wird nie an das Frontend ausgeliefert, nie geloggt und `.env` steht in der `.gitignore`.
+
+**Ohne Key** funktioniert die Anwendung mit definiertem Fallback: regelbasierte Analyse (`backend/core/question_analysis.py`) und reine BM25-Suche. Die Oberfläche zeigt das an (Statusleiste und Hinweise). Fällt die API zur Laufzeit aus, greift derselbe Fallback; Fehlerdetails werden nicht an den Nutzer weitergegeben.
+
+An OpenAI werden gesendet: die Forschungsfrage (Analyse), der abgeleitete Anforderungstext (Embedding der Suchanfrage) und die Katalogtexte (Name, Kategorie, Teilbestände) einmalig für die Dataset-Vektoren (lokal in `.cache/` zwischengespeichert).
 
 ## Tests
 
 ```bash
-.venv/bin/python -m pytest tests -q                                   # alle Tests
-.venv/bin/python -m pytest tests/test_combination.py -q               # eine Datei
-.venv/bin/python -m pytest tests/test_combination.py::test_direct_link_via_shared_identifier -q   # ein Test
+.venv/bin/python -m pytest tests -q                                              # alle Tests (kein Netzwerk, kein API-Key nötig)
+.venv/bin/python -m pytest tests/test_backend_search.py -q                       # eine Datei
+.venv/bin/python -m pytest tests/test_backend_search.py::test_fusion_ranks_items_found_by_both_methods_first -q   # ein Test
 ```
 
-Die Tests lesen die echten Dateien aus `data/` nur lesend. `tests/test_evaluation_and_leakage.py` prüft unter anderem, dass `matchmaking` und `app.py` nichts aus `evaluation` importieren und die Ground Truth nicht lesen.
+OpenAI wird in Tests durch Fakes ersetzt. Die Tests lesen `data/` nur lesend.
 
-## Evaluation
+## Architektur (Kurzfassung)
 
-```bash
-.venv/bin/python -m evaluation.run_evaluation
+```
+frontend/               HTML, CSS, Vanilla-JS (ES-Module, keine Build-Pipeline, kein Inline-Code wegen CSP)
+backend/
+  main.py, __main__.py  FastAPI-App, Security-Header, Start (127.0.0.1)
+  api/                  Routen und Schemas (nur Validierung und Weiterleitung)
+  models/               Pydantic: Anforderungsprofil, LLM-Schema, Optionen, Ergebnisse
+  services/
+    research_analyzer.py   Forschungsfrage -> Profil (OpenAI Structured Outputs, Regel-Fallback)
+    embeddings.py          Embedding-Index mit lokalem Cache und Backoff
+    dataset_search.py      BM25 + Embeddings, Fusion (RRF), strukturierte Filter, Begründungen
+    metadata_checks.py     Zeit, Frequenz, Einheit, Raum: deterministische Prüfungen
+    compatibility_engine.py  NetworkX-Graph, direkte/indirekte Pfade, Join-Plan
+    recommendation.py      Kombinationen und Empfehlung zusammenführen
+  container.py, config.py  Verdrahtung und Konfiguration
+  core/                  Katalog-Loader, BM25, Lexikon, regelbasierte Analyse (Fallback ohne OpenAI)
+tests/                  pytest
+data/                   datasets.json, mapping.json (nicht verändern)
+docs/                   ARCHITEKTUR.md (neues System), KONZEPT.md (Konzept, Bewertungslogik)
+context/                Gesprächs- und Interviewdokumentation
 ```
 
-Erzeugt in `evaluation/results/`: `evaluation_report.md`, `cases.csv`, `pairs.csv`, `additional_suggestions.csv`. Die Evaluation liest `data/Ground_Truth.xlsx` ausschließlich lesend und getrennt von den Systemeingaben (Eingaben: `gt_cases`, Referenz: `gt_datsets`).
-
-Kernergebnisse (Variante „Forschungsfrage“, 21 wertbare Fälle): Recall@3 / @5 / @10 = 0,60 / 0,77 / 0,89, Zufallsbasis 0,09 / 0,15 / 0,29. Details und Vorbehalte stehen im Bericht und in [`docs/KONZEPT.md`](docs/KONZEPT.md).
+Details: [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md). Fachliche Herkunft der Entscheidungen: [`docs/KONZEPT.md`](docs/KONZEPT.md).
 
 ## Wichtige Einschränkungen
 
-- **Kein blinder Test.** Das Lexikon wurde nach Kenntnis der Ground Truth geschrieben (Hinweis in `matchmaking/lexicon.py`). Die Ergebnisse sind eine Plausibilitätsmessung, keine unabhängige Validierung. Das Lexikon darf nicht auf die Ground Truth nachjustiert werden.
-- Precision und F1 sind nur eine konservative untere Schranke: Zusatzvorschläge können fachlich sinnvoll sein. Die manuelle Einschätzung in `additional_suggestions.csv` ist bewusst leer.
+- **Nur Metadaten.** Es werden keine Rohdaten verknüpft und keine Match Rates, Overlaps oder Missing-Value-Raten berechnet; sie sind immer „nicht geprüft“.
 - „Keine dokumentierte Verknüpfungsmöglichkeit anhand der Metadaten erkannt“ heißt **nicht** „nicht kombinierbar“. Sechs Datensätze haben im Katalog keine Identifikatoren.
-- Fehlendes `end_year` bedeutet „Ende nicht dokumentiert“, nicht „laufend“. Die Laufend-Annahme ist eine abschaltbare Nutzerannahme in der Oberfläche.
-- Eine Kante in `mapping.json` belegt nur, dass eine Mapping-Tabelle existiert, nicht deren Qualität.
-- `BISTA-DOM` und `BISTA-MOF` sind anhand der Metadaten kaum unterscheidbar.
+- Fehlendes `end_year` bedeutet „Ende nicht dokumentiert“, nicht „laufend“. Die Laufend-Annahme ist eine abschaltbare, ausgewiesene Nutzerannahme.
+- Eine Kante in `mapping.json` belegt nur, dass eine Mapping-Tabelle existiert, nicht deren Qualität. Längere Ketten sind nicht unmöglich, aber mit mehr Unsicherheit verbunden.
+- Der Katalog enthält kein Variablenverzeichnis, keine Beobachtungseinheit und keine räumliche Abdeckung. Die Einheit wird nur heuristisch aus `category` abgeleitet; Variablen- und Raumverfügbarkeit sind „unbekannt“.
+- `BISTA-DOM` und `BISTA-MOF` sind anhand der Metadaten kaum unterscheidbar und werden nicht miteinander kombiniert.
+- Das System wurde nicht gegen eine Referenz evaluiert; die Trefferqualität ist nicht geprüft.
 
 ## Datenschutz
 
-Die Gesprächsdokumentation in `context/` und die Ground Truth enthalten Bundesbank-Interna und dürfen nicht außerhalb des Projekts weitergegeben werden. Secrets gehören nie ins Repository (`.gitignore`).
-
-## Struktur
-
-```
-app.py                  Streamlit-Oberfläche
-matchmaking/            Kernlogik (kennt die Ground Truth nicht)
-evaluation/             Evaluation gegen data/Ground_Truth.xlsx (nur lesend)
-tests/                  pytest
-data/                   datasets.json, mapping.json, Ground_Truth.xlsx (nicht verändern)
-docs/KONZEPT.md         Konzept, Bewertungslogik, Evaluation, Quellenzuordnung
-context/                Gesprächs- und Interviewdokumentation
-```
+Die Gesprächsdokumentation in `context/` enthält Bundesbank-Interna und dürfen nicht außerhalb des Projekts weitergegeben werden. An OpenAI gehen nur Forschungsfrage, abgeleitete Anforderungen und Katalogtexte und keine Gesprächsinhalte. Secrets gehören nie ins Repository.

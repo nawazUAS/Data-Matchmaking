@@ -4,7 +4,7 @@ Stand: 10.12.2026 · Seminarprojekt Frankfurt UAS, Gruppe 6
 
 Dieses Dokument beschreibt Architektur, Bewertungslogik, Evaluation und die Herkunft der Entwurfsentscheidungen. Es unterscheidet durchgängig zwischen
 
-- **Expertenaussage** (aus der Gesprächsdokumentation `context/Gesprächs- und Interviewdokumentation.md`, Kennzeichnung `[A]`/`[Z]`),
+- **Expertenaussage** (aus der Gesprächsdokumentation `context/Gesprächs-_und_Interviewdokumentation.md`, Kennzeichnung `[A]`/`[Z]`),
 - **eigener Ableitung** (`[D]`: Entscheidung der Projektgruppe bzw. des Entwicklers, von niemandem so gesagt),
 - **Annahme** (im Prototyp ausdrücklich getroffen und in der Ausgabe als solche ausgewiesen).
 
@@ -14,7 +14,7 @@ Aus einer Forschungsfrage werden Datenanforderungen abgeleitet, passende Datens�
 
 **Bewusst nicht Teil des MVP:** Joins auf Rohdaten, Match Rates, Embeddings oder LLM-Aufrufe, Datenbank, Cloud, Bewertung einzelner Variablen, ein Gesamtscore, eine „beste Kombination“.
 
-Stack: Python ≥ 3.11, Streamlit, JSON, BM25 (eigene Implementierung) und regelbasierte Logik. Alles läuft lokal an `127.0.0.1`.
+Stack der Vorversion (Stand dieses Dokuments): Python ≥ 3.11, JSON, BM25 (eigene Implementierung) und regelbasierte Logik. Die Oberfläche wurde inzwischen durch FastAPI + Vanilla-JS ersetzt, die Pipeline um OpenAI, Embeddings und NetworkX erweitert; siehe [`ARCHITEKTUR.md`](ARCHITEKTUR.md). Alles läuft lokal an `127.0.0.1`.
 
 ## 2. Architektur
 
@@ -175,4 +175,4 @@ MRR 0,60; Median-Rang des ersten Soll-Treffers 2. Variante „Vorhaben + Frage�
 
 ## 7. Qualitätssicherung
 
-`pytest` (81 Tests): Katalogverarbeitung und Pflichtfelder, Mapping beidseitig (BAID nur über RIAD), „Ende nicht dokumentiert“ und Laufend-Annahme nur mit Flag, Wortlaut „keine dokumentierte Verknüpfungsmöglichkeit“, direkte und indirekte Pfade, BM25-Reproduzierbarkeit, Datensätze ohne Treffer, Metriken auf Mini-Beispielen, Neutralität offener Varianten, GT_007 nicht wertbar, Leakage (Importe, Eingabefelder, unveränderte Ground-Truth-Datei) und ein UI-Durchlauf mit Streamlit `AppTest`.
+`pytest` (81 Tests): Katalogverarbeitung und Pflichtfelder, Mapping beidseitig (BAID nur über RIAD), „Ende nicht dokumentiert“ und Laufend-Annahme nur mit Flag, Wortlaut „keine dokumentierte Verknüpfungsmöglichkeit“, direkte und indirekte Pfade, BM25-Reproduzierbarkeit, Datensätze ohne Treffer, Metriken auf Mini-Beispielen, Neutralität offener Varianten, GT_007 nicht wertbar, Leakage (Importe, Eingabefelder, unveränderte Ground-Truth-Datei) (der frühere UI-Durchlauf mit Streamlit `AppTest` entfiel mit dem Wechsel auf FastAPI; die neuen Backend-/API-Tests sind in `ARCHITEKTUR.md` und `tests/test_backend_*.py` beschrieben).

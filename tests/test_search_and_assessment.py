@@ -1,4 +1,4 @@
-"""BM25, Filter, Anforderungsableitung, Einzelbewertung, Empfehlung."""
+"""BM25, Filter, regelbasierte Anforderungsableitung (Fallback)."""
 
 from __future__ import annotations
 
@@ -6,27 +6,16 @@ import math
 
 import pytest
 
-from matchmaking.assessment import DIMENSIONS, assess_hits
-from matchmaking.models import (
-    ALLE_STATUS,
-    ERFUELLT,
-    HERKUNFT_ABGELEITET,
-    HERKUNFT_ERGAENZT,
-    HERKUNFT_UNBEKANNT,
-    NICHT_BEWERTET,
-    NICHT_ERFUELLT,
-    UNBEKANNT,
-    Field,
-)
-from matchmaking.question_analysis import (
+from backend.core.models import HERKUNFT_ABGELEITET, HERKUNFT_ERGAENZT, HERKUNFT_UNBEKANNT, Field
+from backend.core.question_analysis import (
     analyze_question,
     apply_user_input,
     build_query_terms,
     extract_period,
     open_questions,
 )
-from matchmaking.recommendation import find_indistinguishable, recommend
-from matchmaking.search import BM25, Filters, Searcher, normalize_token
+from backend.core.recommendation import find_indistinguishable
+from backend.core.search import BM25, Filters, Searcher, normalize_token
 
 FRAGE = ("Wie wirkt sich die Verschuldung von Unternehmen auf die Kreditvergabe der Banken in Deutschland "
          "zwischen 2010 und 2020 aus?")
@@ -126,81 +115,10 @@ def test_empty_question_gives_nothing_known_and_no_terms():
     assert build_query_terms(req) == []
 
 
-# --------------------------------------------------------------------------- Einzelbewertung
-def test_assessment_has_all_dimensions_and_valid_status(catalog, searcher):
-    req = analyze_question(FRAGE)
-    ass = assess_hits(catalog, searcher.search(build_query_terms(req)), req, top_n=10)
-    assert ass
-    for a in ass:
-        assert [d.dimension for d in a.dimensions] == list(DIMENSIONS)
-        assert all(d.status in ALLE_STATUS and d.reason for d in a.dimensions)
-    assert not hasattr(ass[0], "total_score")
-
-
-def test_time_dimension_unbekannt_for_missing_end(catalog, searcher):
-    req = analyze_question(FRAGE)
-    ass = {a.abbreviation: a for a in assess_hits(catalog, searcher.search(["credit", "bank", "bakis"]), req)}
-    z = ass["BAKIS-M"].get("Zeitliche Abdeckung")
-    assert z.status == UNBEKANNT
-    assert "nicht dokumentiert" in z.reason
-    assert not ass["BAKIS-M"].is_knockout
-
-
-def test_time_dimension_ongoing_assumption_is_explicit(catalog, searcher):
-    req = analyze_question(FRAGE)
-    req.assume_open_end_ongoing = True
-    ass = {a.abbreviation: a for a in assess_hits(catalog, searcher.search(["credit", "bank", "bakis"]), req)}
-    z = ass["BAKIS-M"].get("Zeitliche Abdeckung")
-    assert z.status == ERFUELLT
-    assert "ANNAHME" in z.assumption
-
-
-def test_knockout_only_for_time(catalog, searcher):
-    req = analyze_question("Kredit Banken von 2025 bis 2026")
-    ass = assess_hits(catalog, searcher.search(["credit", "bank", "anacredit"]), req)
-    ko = [a for a in ass if a.is_knockout]
-    assert ko
-    for a in ko:
-        assert all(r.startswith("Zeitliche Abdeckung") for r in a.knockout_reasons)
-        assert a.get("Zeitliche Abdeckung").status == NICHT_ERFUELLT
-
-
-def test_no_requirement_means_not_assessed_not_fulfilled(catalog, searcher):
-    req = analyze_question("Kredit")
-    ass = assess_hits(catalog, searcher.search(["credit", "bank"]), req, top_n=3)
-    assert ass[0].get("Zeitliche Abdeckung").status == NICHT_BEWERTET
-
-
-# --------------------------------------------------------------------------- Empfehlung
-def test_recommend_smoke(catalog, searcher):
-    rec = recommend(catalog, searcher, analyze_question(FRAGE))
-    assert rec.assessments and rec.combinations
-    assert any("Entscheidung" in c or "Forschende" in c for c in rec.caveats)
-    assert any("Variablenverfügbarkeit" in u for u in rec.unknowns)
-    assert not hasattr(rec, "best_combination")
-
-
-def test_recommend_without_terms_reports_missing_information(catalog, searcher):
-    rec = recommend(catalog, searcher, analyze_question(""))
-    assert rec.assessments == [] and rec.combinations == []
-    assert any("Suchbegriffe" in u for u in rec.unknowns)
-
-
-def test_recommend_ongoing_assumption_is_listed_in_caveats(catalog, searcher):
-    req = analyze_question(FRAGE)
-    req.assume_open_end_ongoing = True
-    assert any("Annahme aktiv" in c for c in recommend(catalog, searcher, req).caveats)
-
-
+# --------------------------------------------------------------------------- Katalog-Hilfen
 def test_indistinguishable_bista_variants_are_detected(catalog):
     paare = {tuple(sorted(p)) for p in find_indistinguishable(catalog)}
     assert ("BISTA-DOM", "BISTA-MOF") in paare
-
-
-def test_filter_exclusion_is_reported(catalog, searcher):
-    rec = recommend(catalog, searcher, analyze_question(FRAGE), Filters(periodicities={"Annual"}))
-    assert any("durch Filter ausgeschlossen" in c for c in rec.caveats)
-    assert all(catalog[a.abbreviation].periodicity == "Annual" for a in rec.assessments)
 
 
 def test_field_known_property():
