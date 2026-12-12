@@ -8,7 +8,7 @@ This file provides guidance to agents when working with code in this repository.
   - Tests: `.venv/bin/python -m pytest tests -q`; einzeln: `... pytest tests/test_backend_search.py::test_name -q`
   - App: `.venv/bin/python -m backend` (nur `127.0.0.1:8000`, Port über `PORT`); Frontend wird von FastAPI aus `frontend/` ausgeliefert. Key in `.env` (siehe `.env.example`), nie committen.
   - Kein Linter konfiguriert. Abhängigkeiten sind gepinnt (`requirements*.txt`); vor Änderungen Pflege/Schwachstellen prüfen (`security.md`). `rank-bm25` ist wegen fehlender Pflege bewusst nicht im Einsatz (eigenes `BM25` in `backend/core/search.py`).
-- Dokumentation: `README.md`, `docs/ARCHITEKTUR.md` (neues System), `docs/KONZEPT.md` (Herkunft jeder Entscheidung: Expertenaussage vs. eigene Ableitung `[D]`).
+- Dokumentation: `README.md`, `docs/ARCHITEKTUR.md` (neues System), `docs/KI_ANWENDUNGSVERSTAENDNIS.md` (Komponenten, Nutzerverlauf, Edge Cases; zuerst lesen), `docs/KONZEPT.md` (Herkunft jeder Entscheidung: Expertenaussage vs. eigene Ableitung `[D]`).
 
 ## Code-Stil (aus dem Code abgeleitet, kein Formatter/Linter konfiguriert)
 - Jedes Modul beginnt mit Docstring (Deutsch) und `from __future__ import annotations`; Typannotationen im Stil `list[dict]`, `X | None`; Datenmodelle: `@dataclass` in `backend/core/models.py` (nur Regelanalyse-Fallback), Pydantic in `backend/models/` (API und LLM-Schema).

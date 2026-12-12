@@ -122,6 +122,24 @@ def test_embedding_failure_uses_backoff_without_hammering_api(catalog):
     assert Counting.calls == 1
 
 
+def test_query_embedding_failure_also_triggers_backoff(catalog):
+    """Katalogvektoren vorhanden, aber die Anfrage-Einbettung scheitert: kein erneuter Aufruf während des Backoffs."""
+    class QueryFails(FakeEmbedder):
+        query_calls = 0
+
+        def embed(self, texts):
+            if len(texts) < len(catalog.datasets):  # Anfrage statt Katalog-Batch
+                QueryFails.query_calls += 1
+                raise TimeoutError("sk-secret")
+            return super().embed(texts)
+
+    s, _ = _search(catalog, QueryFails())
+    p = profile(research_question="Kredite")
+    assert s.search(p).mode == "keywords_only"
+    assert s.search(p).mode == "keywords_only"
+    assert QueryFails.query_calls == 1
+
+
 def test_dataset_vectors_are_cached_on_disk(make_catalog, tmp_path):
     cat = make_catalog([raw_dataset("A", name="Credit data"), raw_dataset("B", name="Flood data")])
     emb1 = FakeEmbedder()

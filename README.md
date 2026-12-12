@@ -70,11 +70,11 @@ backend/
   core/                  Katalog-Loader, BM25, Lexikon, regelbasierte Analyse (Fallback ohne OpenAI)
 tests/                  pytest
 data/                   datasets.json, mapping.json (nicht verändern)
-docs/                   ARCHITEKTUR.md (neues System), KONZEPT.md (Konzept, Bewertungslogik)
+docs/                   ARCHITEKTUR.md, KI_ANWENDUNGSVERSTAENDNIS.md, KONZEPT.md (Konzept, Bewertungslogik)
 context/                Gesprächs- und Interviewdokumentation
 ```
 
-Details: [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md). Fachliche Herkunft der Entscheidungen: [`docs/KONZEPT.md`](docs/KONZEPT.md).
+Details: [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md). Ausführliches Anwendungsverständnis (Komponenten, Nutzerverlauf, Edge Cases): [`docs/KI_ANWENDUNGSVERSTAENDNIS.md`](docs/KI_ANWENDUNGSVERSTAENDNIS.md). Fachliche Herkunft der Entscheidungen: [`docs/KONZEPT.md`](docs/KONZEPT.md).
 
 ## Wichtige Einschränkungen
 

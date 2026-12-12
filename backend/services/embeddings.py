@@ -147,7 +147,7 @@ class EmbeddingIndex:
 
         None, wenn Embeddings nicht verfügbar sind (Aufrufer fällt auf BM25 zurück).
         """
-        if not queries or not self.ensure_ready():
+        if not queries or time.monotonic() < self._failed_until or not self.ensure_ready():
             return None
         try:
             qvecs = self.embedder.embed(queries)  # type: ignore[union-attr]
