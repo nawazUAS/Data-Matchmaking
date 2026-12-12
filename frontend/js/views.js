@@ -248,108 +248,68 @@ export function resultsView(ctx) {
       h("ul", { class: "excluded" }, r.excluded.map((e) => h("li", {}, h("b", { text: e.abbreviation }), ` – ${e.name}. ${e.reason}`))))) : null);
 }
 
-
-// ---------------------------------------------------------------- Verknüpfung (Pfade der Hauptempfehlung und Alternativen)
+// ---------------------------------------------------------------- Kombinationen
 function pathBlock(pair) {
   const l = pair.link;
   return h("div", { class: "pair" },
     h("h5", { text: `${pair.a} ↔ ${pair.b}` }),
-    h("div", { class: "statusrow" }, h("span", { class: `kind kind--${l.kind === "none" ? "none" : l.kind}`, text: l.label })),
+    h("div", { class: "statusrow" }, h("span", { class: `kind kind--${l.kind === "none" ? "indirect" : l.kind}`, text: l.label })),
     l.paths.length ? h("ul", { class: "path" }, l.paths.map((p) => h("li", { class: "mini-path", text: `${p.description} (${p.mapping_steps === 0 ? "ohne Mapping-Tabelle" : plural(p.mapping_steps, "Mapping-Schritt", "Mapping-Schritte")})` }))) : null,
     h("ul", { class: "notes" }, l.notes.map((n) => h("li", { text: n }))),
     checkList(pair.checks, ["time", "periodicity", "unit", "geography"]));
 }
 
-function kindBadge(c) {
-  if (c.kind === "none") return h("span", { class: "kind kind--single", text: "Einzeldatensatz" });
-  const label = c.kind === "direct" ? "Direkt verknüpfbar (dokumentiert)" : `Indirekt · ${plural(c.max_mapping_steps, "Mapping-Schritt", "Mapping-Schritte")} (dokumentiert)`;
-  return h("span", { class: `kind kind--${c.kind}`, text: label });
-}
-
-function needLine(n) {
-  const prio = { central: "zentral", supplementary: "ergänzend", unclassified: "Rolle offen" }[n.priority];
-  return `${n.text} (${prio})`;
-}
-
-function memberCards(c) {
-  return h("div", { class: "members" }, c.members.map((m) => h("div", { class: "member" },
+function combinationCard(c) {
+  const members = h("div", { class: "members" }, c.members.map((m) => h("div", { class: "member" },
     h("b", { text: m.name }), h("small", { text: m.abbreviation }),
-    m.adds.length ? h("small", { text: `Beitrag: ${m.adds.join("; ")}` }) : h("small", { text: "Kein Informationsbedarf zuordenbar (Textindiz)." }),
-    m.covers.length > m.adds.length ? h("small", { text: `Weitere mögliche Abdeckung: ${m.covers.filter((x) => !m.adds.includes(x)).join("; ")}` }) : null,
+    m.covers.length ? h("small", { text: `Deckt möglicherweise: ${m.covers.join("; ")}` }) : null,
     m.roles.map((r) => h("span", { class: "role", text: r.label })))));
-}
-
-function needsBlock(c) {
-  return h("div", { class: "cols-3" },
-    h("div", {}, h("h4", { text: "Abgedeckte Informationsbedarfe" }),
-      c.covered_needs.length ? bullets(c.covered_needs.map(needLine)) : h("p", { class: "row__hint", text: "Keiner (laut Textindiz zuordenbar)." })),
-    h("div", {}, h("h4", { text: "Nicht abgedeckt" }),
-      c.uncovered_needs.length ? bullets(c.uncovered_needs.map(needLine), "why--warn") : h("p", { class: "row__hint", text: "Alle angegebenen Bedarfe haben ein Textindiz." })),
-    h("div", {}, h("h4", { text: "Auswahlkriterien (sichtbar)" }), bullets(c.selection_criteria)));
-}
-
-function basisCard(c, ctx) {
-  const main = c.role === "main";
-  return h("article", { class: `card reco ${main ? "reco--main" : ""}` },
-    h("div", { class: "reco__top" }, h("h3", { text: c.title }), kindBadge(c)),
-    memberCards(c),
-    c.added_value.length ? h("div", {}, h("h4", { text: "Fachlicher Mehrwert" }), bullets(c.added_value)) : null,
-    c.differences_to_main.length ? h("div", {}, h("h4", { text: "Unterschiede zur Hauptempfehlung" }), bullets(c.differences_to_main)) : null,
-    h("div", {}, h("h4", { text: "Warum diese Zusammenstellung" }), bullets(c.reasons)),
-    needsBlock(c),
-    h("div", {}, h("h4", { text: "Dokumentierte Verknüpfung" }), bullets(c.linkage),
-      h("p", { class: "row__hint", text: "Dokumentiert heißt: Es existiert ein gemeinsamer Identifikator bzw. eine Mapping-Tabelle. Match Rate und Join-Qualität sind nicht geprüft." })),
-    c.members.length > 1 ? renderGraph(c.graph, `Verknüpfungspfad: ${c.members.map((m) => m.abbreviation).join(" und ")}`) : null,
+  const timeCheck = c.checks.find((x) => x.key === "time");
+  return h("article", { class: "card ccard" },
+    h("div", { class: "ccard__head" }, h("h3", { text: c.title }), h("span", { class: `kind kind--${c.kind}`, text: c.kind === "direct" ? "Direkt verknüpfbar" : `Indirekt · ${plural(c.max_mapping_steps, "Mapping-Schritt", "Mapping-Schritte")}` })),
+    members,
+    renderGraph(c.graph, `Verknüpfungspfad: ${c.members.map((m) => m.abbreviation).join(" und ")}`),
     h("div", { class: "cols-3" },
+      h("div", {}, h("h4", { text: "Warum diese Kombination" }), bullets(c.reasons)),
       h("div", {}, h("h4", { text: "Einschränkungen" }), c.limitations.length ? bullets(c.limitations, "why--warn") : h("p", { class: "row__hint", text: "Keine weiteren Einschränkungen aus den Metadaten erkennbar." })),
-      h("div", {}, h("h4", { text: "Offene Fragen und Unsicherheiten" }), bullets(c.unknowns, "why--unk"))),
-    c.pairs.length ? details("Verknüpfungspfade je Paar (technische Details)", c.pairs.map(pathBlock)) : null);
+      h("div", {}, h("h4", { text: "Noch unbekannt" }), bullets(c.unknowns, "why--unk"))),
+    h("div", { class: "statusrow" }, timeCheck ? statusPill(timeCheck.status, "Gemeinsamer Zeitraum") : null),
+    details("Verknüpfungspfade und technische Details", c.pairs.map(pathBlock)));
 }
 
 export function combinationsView(ctx) {
   const r = ctx.state.result;
-  const shown = [r.main_recommendation, ...r.alternatives].filter(Boolean);
-  const multi = shown.filter((c) => c.members.length > 1);
   return h("div", { class: "stack" },
-    h("div", { class: "section-head" }, h("div", {}, h("h2", { text: multi.length ? "Dokumentierte Verknüpfungen der vorgeschlagenen Datengrundlagen" : "Keine Verknüpfung nötig bzw. erkannt" }),
-      h("p", { text: "Die Verknüpfbarkeit beschreibt, was die Metadaten dokumentieren (Identifikatoren, Mapping-Tabellen). Sie bestimmt nicht, welche Datengrundlage empfohlen wird, und ist keine Aussage über Match Rate oder Überschneidung der Beobachtungen." })),
+    h("div", { class: "section-head" }, h("div", {}, h("h2", { text: r.combinations.length ? "Mögliche Datengrundlagen" : "Keine dokumentierte Kombination erkannt" }),
+      h("p", { text: "Vorgeschlagen werden Kombinationen mit dokumentierter Verknüpfungsmöglichkeit (gemeinsamer Identifikator oder Mapping-Tabelle). Das ist keine Aussage über Match Rate oder Überschneidung der Beobachtungen." })),
       h("div", { class: "actions__right" },
         h("button", { class: "btn", type: "button", text: "← Datensätze", onclick: () => ctx.goto(3) }),
         h("button", { class: "btn btn--primary", type: "button", text: "Empfehlung ansehen →", onclick: () => ctx.goto(5) }))),
-    multi.length ? multi.map((c) => h("article", { class: "card ccard" },
-      h("div", { class: "ccard__head" }, h("h3", { text: c.title }), kindBadge(c)),
-      renderGraph(c.graph, `Verknüpfungspfad: ${c.members.map((m) => m.abbreviation).join(" und ")}`),
-      bullets(c.linkage),
-      details("Pfade je Paar und technische Details", c.pairs.map(pathBlock)))) :
-      h("div", { class: "card empty" }, h("h3", { text: "Die vorgeschlagene Datengrundlage besteht aus einem Datensatz" }),
-        h("p", { text: "Fehlende dokumentierte Verknüpfungen bedeuten nicht, dass eine Kombination unmöglich ist. Siehe die weiteren Einzeldatensätze in der Empfehlung." })));
+    r.combinations.length ? r.combinations.map(combinationCard) : h("div", { class: "card empty" }, h("h3", { text: "Unter den gefundenen Datensätzen wurde keine Verknüpfung erkannt" }),
+      h("p", { text: "Das heißt nicht, dass eine Kombination unmöglich ist: Sie ist nur anhand der Katalog-Metadaten nicht erkennbar. Passe die Anforderungen an oder prüfe die Datensätze einzeln." })));
 }
 
 // ---------------------------------------------------------------- Empfehlung
-function furtherCard(f) {
-  return h("li", {}, h("b", { text: f.abbreviation }), ` – ${f.name}. ${f.reason}`,
-    f.combinability_label ? h("div", { class: "row__hint", text: `Kombinierbarkeit: ${f.combinability_label}.` }) : null);
-}
-
 export function recommendationView(ctx) {
   const r = ctx.state.result;
-  const main = r.main_recommendation;
   return h("div", { class: "stack" },
     h("div", { class: "section-head" }, h("div", {}, h("h2", { text: "Unsere Empfehlung" }),
-      h("p", { text: "Ein begründeter Vorschlag für eine Datengrundlage, keine objektiv optimale Lösung. Die Entscheidung triffst du." })),
+      h("p", { text: "Eine überschaubare Auswahl nachvollziehbarer Vorschläge. Die Entscheidung triffst du." })),
       h("div", { class: "actions__right" },
         h("button", { class: "btn", type: "button", text: "← Anforderungen anpassen", onclick: () => ctx.goto(2) }),
         h("button", { class: "btn btn--primary", type: "button", text: "Neue Frage", onclick: () => ctx.reset() }))),
     h("p", { class: "decision", text: r.caveats[0] }),
-    h("h3", { class: "block-title", text: "A · Empfohlene Datengrundlage" }),
-    main ? basisCard(main, ctx) : h("div", { class: "card empty" }, h("h3", { text: "Keine Datengrundlage vorgeschlagen" }),
+    r.combinations.length ? r.combinations.map((c) => h("article", { class: "card reco" },
+      h("div", { class: "reco__top" }, h("h3", { text: `${c.title.split(" – ")[0]}: ${c.members.map((m) => m.abbreviation).join(" + ")}` }),
+        h("span", { class: `kind kind--${c.kind}`, text: c.kind_label })),
+      h("p", { text: c.members.map((m) => m.name).join(" · ") }),
+      bullets(c.reasons.slice(0, 3)),
+      c.limitations.length ? bullets(c.limitations.slice(0, 2), "why--warn") : null,
+      h("p", { class: "row__hint", text: "Nicht geprüft: tatsächliche Beobachtungsüberschneidung und Match Rate." }))) : h("div", { class: "card empty" }, h("h3", { text: "Keine Kombination mit dokumentierter Verknüpfung" }),
       h("p", { text: "Prüfe die gefundenen Datensätze einzeln oder passe die Anforderungen an." })),
-    r.alternatives.length ? h("h3", { class: "block-title", text: "B · Alternative Datenkonstellationen" }) : null,
-    r.alternatives.map((c) => basisCard(c, ctx)),
-    r.further_datasets.length ? h("h3", { class: "block-title", text: "C · Weitere relevante Einzeldatensätze" }) : null,
-    r.further_datasets.length ? h("div", { class: "card" },
-      h("p", { class: "row__hint", text: "Diese Datensätze sind relevant, aber nicht Teil der empfohlenen Datengrundlage. Ihre Kombinierbarkeit ist eine eigene Angabe und bewertet ihre Relevanz nicht." }),
-      h("ul", { class: "further" }, r.further_datasets.map(furtherCard))) : null,
+    r.further_datasets.length ? h("div", { class: "card" }, h("h3", { text: "Weitere relevante Datensätze" }),
+      h("p", { class: "row__hint", text: "Thematisch passend, aber ohne dokumentierte Verknüpfung in den Vorschlägen. Nicht ausgeschlossen." }),
+      h("ul", { class: "further" }, r.further_datasets.map((f) => h("li", {}, h("b", { text: f.abbreviation }), ` – ${f.name}. ${f.reason}`)))) : null,
     h("div", { class: "card card--flat" }, details("Wichtige Hinweise und offene Informationen",
       h("div", {}, h("strong", { text: "Hinweise" }), bullets(r.caveats.slice(1))),
       h("div", {}, h("strong", { text: "Offene Informationen" }), bullets(r.unknowns, "why--unk")))));
