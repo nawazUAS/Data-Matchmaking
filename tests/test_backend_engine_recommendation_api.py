@@ -228,6 +228,34 @@ def test_api_search_returns_datasets_only(client):
     assert set(r) == {"search_mode", "query_terms", "datasets", "excluded", "notices"}
 
 
+def test_api_analyze_method_selects_procedure(services, client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(services.analyzer, "analyze", lambda q, m="llm": calls.append(m) or services.analyzer.__class__(None).analyze(q, "rules"))
+    client.post("/api/analyze", json={"question": Q, "method": "rules"})
+    client.post("/api/analyze", json={"question": Q})
+    assert calls == ["rules", "llm"]
+    assert client.post("/api/analyze", json={"question": Q, "method": "magic"}).status_code == 422
+
+
+def test_api_search_method_is_validated_and_default_is_hybrid(client):
+    prof = client.post("/api/analyze", json={"question": Q, "method": "rules"}).json()
+    for m in ("bm25", "embedding", "hybrid"):
+        assert client.post("/api/recommend", json={"profile": prof, "options": {"search_method": m}}).status_code == 200
+    assert client.post("/api/recommend", json={"profile": prof, "options": {"search_method": "x"}}).status_code == 422
+    from backend.models.options import RecommendOptions
+    assert RecommendOptions().search_method == "hybrid"
+
+
+def test_api_analyze_stream_ends_with_valid_profile(client):
+    import json as _json
+    r = client.post("/api/analyze/stream", json={"question": Q, "method": "rules"})
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/x-ndjson")
+    lines = [_json.loads(l) for l in r.text.splitlines() if l]
+    assert [l["type"] for l in lines] == ["final"]
+    assert RequirementProfile.model_validate(lines[0]["data"]).analysis_mode == "rule_based"
+    assert client.post("/api/analyze/stream", json={"question": "ab"}).status_code == 422
+
+
 def test_api_validation_errors_do_not_echo_input(client):
     secret = "GEHEIMER-TEXT" * 200
     r = client.post("/api/analyze", json={"question": secret})
@@ -260,6 +288,14 @@ def test_security_headers_and_static_frontend(client):
     assert r.headers["x-content-type-options"] == "nosniff"
     assert client.get("/api/health").headers["cache-control"] == "no-store"
     assert client.get("/docs").status_code in (404, 200) and client.get("/openapi.json").status_code == 404
+
+
+def test_logos_are_served_unchanged(client):
+    for name, mime in (("Frankfurt_University_of_Applied_Sciences_logo.svg", "image/svg+xml"),
+                       ("Deutsche_Bundesbank_logo.svg.webp", "image/webp")):
+        r = client.get(f"/images/{name}")
+        assert r.status_code == 200 and r.headers["content-type"].startswith(mime)
+        assert r.content == (ROOT / "images" / name).read_bytes()
 
 
 def test_frontend_does_not_contain_api_key_or_inline_code():

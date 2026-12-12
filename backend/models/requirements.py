@@ -66,18 +66,17 @@ QuestionField = Literal[
     "geographic_scope", "frequency", "analysis_levels",
 ]
 
+# Rückfragen nur zu den Angaben, die die Datensuche tatsächlich steuern und die ein Forschender vor
+# Kenntnis der Datensätze beantworten kann. Einheit, Ebene und Frequenz werden nicht erfragt.
 # Reihenfolge = Priorität der Rückfragen; es werden höchstens MAX_OPEN_QUESTIONS gestellt.
-QUESTION_PRIORITY: tuple[str, ...] = (
-    "required_information", "time_period", "observation_units",
-    "geographic_scope", "frequency", "analysis_levels",
-)
-MAX_OPEN_QUESTIONS = 4
+QUESTION_PRIORITY: tuple[str, ...] = ("required_information", "time_period", "geographic_scope")
+MAX_OPEN_QUESTIONS = 3
 DEFAULT_QUESTIONS: dict[str, str] = {
-    "required_information": "Welche Informationen bzw. Variablen werden für die Untersuchung benötigt?",
-    "time_period": "Für welchen Zeitraum benötigen Sie Daten (von/bis Jahr)?",
+    "required_information": "Welche Informationen bzw. Variablen sind für deine Untersuchung besonders relevant?",
+    "time_period": "Für welchen Zeitraum benötigst du die Daten (von/bis Jahr)?",
     "observation_units": "Auf welcher Beobachtungseinheit sollen die Daten vorliegen "
                          "(z. B. Banken, Unternehmen, Haushalte, Regionen)?",
-    "geographic_scope": "Welche geografische Abdeckung ist erforderlich (z. B. Deutschland, Euroraum)?",
+    "geographic_scope": "Soll sich die Untersuchung auf eine Region beschränken (z. B. Deutschland, Euroraum)?",
     "frequency": "Welche zeitliche Frequenz wird benötigt (täglich, monatlich, quartalsweise, jährlich)?",
     "analysis_levels": "Auf welcher Ebene soll analysiert werden "
                        "(z. B. einzelne Institute, Regionen, aggregiert)?",

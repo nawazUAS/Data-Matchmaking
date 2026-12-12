@@ -1,4 +1,5 @@
-"""Hybride Datensatzsuche: BM25 (exakte Begriffe) + Embeddings (semantische Nähe), Fusion per RRF.
+"""Datensatzsuche mit wählbarem Verfahren: BM25 (exakte Begriffe), Embeddings (semantische Nähe)
+oder beides kombiniert (Fusion per RRF, Standard).
 
 Ablauf:
 1. Suchbegriffe aus dem bestätigten Anforderungsprofil (LLM-/Nutzerbegriffe, Synonyme, Konzeptlexikon, Einheiten).
@@ -23,7 +24,7 @@ from backend.core.lexicon import CATEGORY_TO_UNIT, STOPWORDS_DE_EN
 from backend.core.question_analysis import tokenize
 from backend.core.search import Searcher, normalize_token
 
-from ..models.options import SearchFilters
+from ..models.options import SearchFilters, SearchMethod
 from ..models.requirements import RequirementProfile
 from ..models.results import AccessInfo, Check, DatasetCard, ExcludedDataset, Part, RoleHint, Status
 from ..models.requirements import ROLE_LABELS
@@ -43,7 +44,7 @@ MAX_NEED_QUERIES = 6
 
 @dataclass
 class SearchOutcome:
-    mode: str  # "hybrid" | "keywords_only"
+    mode: str  # "hybrid" | "keywords_only" | "semantic_only"
     query_terms: list[str]
     cards: list[DatasetCard]
     excluded: list[ExcludedDataset]
@@ -129,56 +130,74 @@ class DatasetSearch:
 
     # ------------------------------------------------------------------ Suche
     def search(self, profile: RequirementProfile, filters: SearchFilters | None = None,
-               limit: int = 8) -> SearchOutcome:
+               limit: int = 8, method: SearchMethod = "hybrid") -> SearchOutcome:
+        """`method`: "bm25" (nur Stichwort), "embedding" (nur Semantik) oder "hybrid" (beides, RRF).
+
+        Bei "hybrid" ohne verfügbare Embeddings gilt der ausgewiesene Fallback auf BM25. Bei ausdrücklich
+        gewähltem "embedding" wird nicht stillschweigend auf BM25 gewechselt, sondern darauf hingewiesen.
+        """
         filters = filters or SearchFilters()
         allowed, excluded = self._filter(profile, filters)
+        use_bm25 = method in ("bm25", "hybrid")
+        use_embedding = method in ("embedding", "hybrid")
         terms = self.build_keyword_terms(profile)
         notices: list[str] = []
         bm25 = self.searcher.bm25
 
         # 1) BM25 (gesamt)
-        kw_scored = []
-        for abbr in allowed:
-            i = self._index[abbr]
-            s = bm25.score(terms, i)
-            if s > 0:
-                kw_scored.append((s, abbr))
-        kw_scored.sort(key=lambda x: (-x[0], x[1]))
-        kw_rank = {abbr: r for r, (_, abbr) in enumerate(kw_scored[:KEYWORD_TOP], start=1)}
+        kw_rank: dict[str, int] = {}
+        if use_bm25:
+            kw_scored = []
+            for abbr in allowed:
+                s = bm25.score(terms, self._index[abbr])
+                if s > 0:
+                    kw_scored.append((s, abbr))
+            kw_scored.sort(key=lambda x: (-x[0], x[1]))
+            kw_rank = {abbr: r for r, (_, abbr) in enumerate(kw_scored[:KEYWORD_TOP], start=1)}
 
         # 2) Semantik (gesamt + je Informationsbedarf, ein einziger API-Aufruf)
         needs = self._need_queries(profile)
         sem_rank: dict[str, int] = {}
         need_sem_top: list[set[str]] = [set() for _ in needs]
+        sem_top = limit if method == "embedding" else SEMANTIC_TOP
         mode = "keywords_only"
-        if self.embeddings.configured:
-            ranked = self.embeddings.rank([self._semantic_text(profile)] + [t for _, _, t in needs], allowed)
-            if ranked:
-                mode = "hybrid"
-                sem_rank = {abbr: r for r, (abbr, _) in enumerate(ranked[0][:SEMANTIC_TOP], start=1)}
-                need_sem_top = [{abbr for abbr, _ in lst[:COVER_SEMANTIC_TOP]} for lst in ranked[1:]]
+        if use_embedding:
+            if self.embeddings.configured:
+                ranked = self.embeddings.rank([self._semantic_text(profile)] + [t for _, _, t in needs], allowed)
+                if ranked:
+                    mode = "hybrid" if use_bm25 else "semantic_only"
+                    sem_rank = {abbr: r for r, (abbr, _) in enumerate(ranked[0][:sem_top], start=1)}
+                    need_sem_top = [{abbr for abbr, _ in lst[:COVER_SEMANTIC_TOP]} for lst in ranked[1:]]
+                elif use_bm25:
+                    notices.append("Die semantische Suche war nicht erreichbar; es wurde nur die Stichwortsuche "
+                                   "(BM25) verwendet.")
+                else:
+                    notices.append("Die semantische Suche war nicht erreichbar. Bitte später erneut versuchen oder "
+                                   "ein anderes Suchverfahren wählen.")
+            elif use_bm25:
+                notices.append("Semantische Suche nicht aktiv (kein OpenAI-API-Key): Es wurde nur die "
+                               "Stichwortsuche (BM25) mit Fachbegriff-Erweiterung verwendet.")
             else:
-                notices.append("Die semantische Suche war nicht erreichbar; es wurde nur die Stichwortsuche (BM25) "
-                               "verwendet.")
-        else:
-            notices.append("Semantische Suche nicht aktiv (kein OpenAI-API-Key): Es wurde nur die Stichwortsuche "
-                           "(BM25) mit Fachbegriff-Erweiterung verwendet.")
-        if not terms:
+                notices.append("Semantische Suche nicht aktiv (kein OpenAI-API-Key). Bitte ein anderes "
+                               "Suchverfahren wählen.")
+        if use_bm25 and not terms:
             notices.append("Aus dem Anforderungsprofil konnten keine Suchbegriffe abgeleitet werden. "
                            "Bitte ergänzen Sie Informationen oder Suchbegriffe.")
 
-        # 3) Fusion (RRF) nur zur Sortierung
+        # 3) Fusion (RRF) nur zur Sortierung; bei nur einem Verfahren entspricht sie dessen Rangfolge
         fused: dict[str, float] = {}
         for ranking in (kw_rank, sem_rank):
             for abbr, r in ranking.items():
                 fused[abbr] = fused.get(abbr, 0.0) + 1.0 / (RRF_K + r)
         order = sorted(fused, key=lambda a: (-fused[a], a))[:limit]
 
-        # 4) Abdeckung je Informationsbedarf
-        coverage = self._coverage(needs, need_sem_top, allowed)
+        # 4) Abdeckung je Informationsbedarf (nur mit den gewählten Verfahren)
+        coverage = self._coverage(needs, need_sem_top, allowed if use_bm25 else set())
 
+        # Stichwortbegriffe nur anzeigen, wenn sie zur Suche beigetragen haben
+        shown_terms = terms if use_bm25 else []
         cards = [self._card(i, self.catalog[abbr], profile, filters, kw_rank.get(abbr), sem_rank.get(abbr),
-                            terms, coverage.get(abbr, []))
+                            shown_terms, coverage.get(abbr, []), sem_top)
                  for i, abbr in enumerate(order, start=1)]
         ex = [ExcludedDataset(abbreviation=a, name=self.catalog[a].name, reason=r) for a, r in sorted(excluded.items())]
         return SearchOutcome(mode, terms, cards, ex, notices)
@@ -198,7 +217,8 @@ class DatasetSearch:
 
     # ------------------------------------------------------------------ Karten
     def _card(self, rank: int, ds: Dataset, profile: RequirementProfile, filters: SearchFilters,
-              kw: int | None, sem: int | None, terms: list[str], covers: list[tuple[str, str]]) -> DatasetCard:
+              kw: int | None, sem: int | None, terms: list[str], covers: list[tuple[str, str]],
+              sem_top: int = SEMANTIC_TOP) -> DatasetCard:
         doc_terms = set(self.searcher.bm25.docs[self._index[ds.abbreviation]])
         matched = sorted({t for t in terms if t in doc_terms})
         found_by = [m for m, v in (("keywords", kw), ("semantic", sem)) if v is not None]
@@ -217,7 +237,7 @@ class DatasetSearch:
                        + ", ".join(matched[:8]) + ".")
         if sem is not None:
             why.append("Inhaltlich nah an der Fragestellung laut semantischer Suche"
-                       + (f" (Rang {sem} von {SEMANTIC_TOP} betrachteten)." if sem else "."))
+                       + (f" (Rang {sem} von {sem_top} betrachteten)." if sem else "."))
         labels = [c[0] for c in covers]
         if labels:
             why.append("Deckt möglicherweise folgende Informationen ab: " + "; ".join(labels) + ".")

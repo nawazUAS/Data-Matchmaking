@@ -1,6 +1,6 @@
 // Ansichten: Start, Datenbedarf, Datensätze, Kombinationen, Empfehlung.
 import { h, plural, safeUrl } from "./dom.js";
-import { FREQ_LABELS, ORIGIN_LABELS, banners, bullets, checkList, details, idChips, statusPill } from "./ui.js";
+import { FREQ_LABELS, ORIGIN_LABELS, banners, bullets, checkList, details, help, idChips, statusPill } from "./ui.js";
 import { renderGraph } from "./graph.js";
 
 const EXAMPLES = [
@@ -10,20 +10,57 @@ const EXAMPLES = [
   "Wie entwickelt sich die Vermögensverteilung privater Haushalte in Deutschland?",
 ];
 
-const FREQS = ["Daily", "Monthly", "Quarterly", "Bi-annual", "Annual"];
+// Rückfragen nur zu den Angaben des Profils; Texte spiegeln `backend/models/requirements.py`.
 const DEFAULT_QUESTIONS = {
-  required_information: "Welche Informationen bzw. Variablen werden für die Untersuchung benötigt?",
-  time_period: "Für welchen Zeitraum benötigen Sie Daten (von/bis Jahr)?",
-  observation_units: "Auf welcher Beobachtungseinheit sollen die Daten vorliegen (z. B. Banken, Unternehmen, Haushalte)?",
-  geographic_scope: "Welche geografische Abdeckung ist erforderlich (z. B. Deutschland, Euroraum)?",
-  frequency: "Welche zeitliche Frequenz wird benötigt (täglich, monatlich, quartalsweise, jährlich)?",
-  analysis_levels: "Auf welcher Ebene soll analysiert werden (z. B. einzelne Institute, Regionen, aggregiert)?",
+  required_information: "Welche Informationen bzw. Variablen sind für deine Untersuchung besonders relevant?",
+  time_period: "Für welchen Zeitraum benötigst du die Daten (von/bis Jahr)?",
+  geographic_scope: "Soll sich die Untersuchung auf eine Region beschränken (z. B. Deutschland, Euroraum)?",
 };
 
+const METHOD_OPTIONS = [
+  { value: "rules", label: "Regelbasiert",
+    tip: "Der Datenbedarf wird anhand der implementierten Regeln abgeleitet, ohne ein LLM aufzurufen." },
+  { value: "llm", label: "LLM-basiert",
+    tip: "Der Datenbedarf wird mithilfe eines Large Language Models aus der Forschungsfrage abgeleitet." },
+];
+
+const SEARCH_OPTIONS = [
+  { value: "bm25", title: "BM25 – Stichwortsuche",
+    text: "Klassische Suche anhand von Begriffen und deren Vorkommen in den Metadaten." },
+  { value: "embedding", title: "Embedding – Semantische Suche",
+    text: "Suche anhand der Ähnlichkeit zwischen Anforderungsprofil und Datensatzbeschreibungen." },
+  { value: "hybrid", title: "Kombiniert – BM25 + Embedding",
+    text: "Führt beide Verfahren zusammen (Standard)." },
+];
+
+const SEARCH_MODE_LABELS = {
+  hybrid: "Kombiniert (BM25 + Embedding)",
+  keywords_only: "BM25 (Stichwortsuche)",
+  semantic_only: "Embedding (semantische Suche)",
+};
+
+const NO_KEY = " Nicht verfügbar: kein OpenAI-API-Key konfiguriert.";
+
 // ---------------------------------------------------------------- Start
+// Ableitungsmethode (Regeln | LLM): wird auf der Startseite gewählt und steuert `POST /api/analyze[/stream]`.
+function methodSelect(ctx) {
+  const st = ctx.state;
+  const llmOk = st.health ? st.health.llm_configured : true;
+  return h("div", { class: "method" },
+    h("span", { class: "method__label", id: "method-label", text: "Methode zur Ableitung" }),
+    h("div", { class: "method__opts", role: "radiogroup", "aria-labelledby": "method-label" }, METHOD_OPTIONS.map((o) => {
+      const off = o.value === "llm" && !llmOk;
+      const input = h("input", { type: "radio", name: "method", id: `method-${o.value}`, value: o.value,
+        checked: st.method === o.value, disabled: off });
+      input.addEventListener("change", () => { st.method = o.value; });
+      return h("span", { class: `method__opt ${off ? "method__opt--off" : ""}` },
+        h("label", { for: `method-${o.value}` }, input, o.label), help(off ? o.tip + NO_KEY : o.tip));
+    })));
+}
+
 export function startView(ctx) {
   const ta = h("textarea", {
-    id: "question", rows: "3", maxlength: "2000", "aria-label": "Forschungsfrage", dataset: { focus: "question" },
+    id: "question", rows: "4", maxlength: "2000", dataset: { focus: "question" }, "aria-required": "true",
     placeholder: "z. B. Welchen Einfluss haben regionale Hochwasserrisiken auf die Kreditvergabe deutscher Banken?",
   });
   ta.value = ctx.state.question || "";
@@ -42,25 +79,18 @@ export function startView(ctx) {
   update();
   return h("section", { class: "hero" },
     h("h1", { text: "Was möchtest du erforschen?" }),
-    h("p", { class: "hero__lead", text: "Beschreibe deine Forschungsfrage in eigenen Worten. Ich helfe dir, den Datenbedarf zu klären, passende Datensätze zu finden und zu prüfen, welche sich dokumentiert kombinieren lassen." }),
+    h("p", { class: "hero__lead", text: "Beschreibe deine Forschungsfrage. Auf dieser Grundlage wird ein Datenanforderungsprofil erstellt und der Datenkatalog nach geeigneten Datensätzen durchsucht." }),
     ctx.state.error ? h("p", { class: "banner banner--error", role: "alert", text: ctx.state.error }) : null,
-    h("div", { class: "ask" }, ta, h("div", { class: "ask__bar" }, count, go)),
+    h("label", { class: "field-label", for: "question" }, "Forschungsfrage", h("span", { class: "req-star", "aria-hidden": "true", text: "*" })),
+    h("div", { class: "ask" }, ta, h("div", { class: "ask__bar" }, count)),
+    h("div", { class: "start-row" }, methodSelect(ctx), go),
     h("div", { class: "examples" },
-      h("span", { class: "examples__label", text: "Oder starte mit einem Beispiel:" }),
+      h("span", { class: "examples__label", text: "Beispiele:" }),
       EXAMPLES.map((q) => h("button", { class: "example", type: "button", text: q,
-        onclick: () => { ta.value = q; update(); ta.focus(); } }))),
-    h("div", { class: "how" },
-      h("div", { class: "how__item" }, h("h3", { text: "1 · Verstehen" }), h("p", { text: "Aus deiner Frage entsteht ein Anforderungsprofil. Du siehst, was abgeleitet wurde und was noch offen ist." })),
-      h("div", { class: "how__item" }, h("h3", { text: "2 · Finden" }), h("p", { text: "Stichwort- und semantische Suche über den Datenkatalog, mit Begründung je Datensatz." })),
-      h("div", { class: "how__item" }, h("h3", { text: "3 · Kombinieren" }), h("p", { text: "Dokumentierte Verknüpfungspfade zwischen Datensätzen, direkt oder über Mapping-Tabellen." }))));
+        onclick: () => { ta.value = q; update(); ta.focus(); } }))));
 }
 
 // ---------------------------------------------------------------- Datenbedarf
-function originClass(item) {
-  const o = item.origin || "inferred";
-  return `chip--${o}` + (item.confidence === "low" ? " chip--low" : "");
-}
-
 function itemTitle(item) {
   const bits = [ORIGIN_LABELS[item.origin] || item.origin];
   if (item.confidence) bits.push({ high: "hohe", medium: "mittlere", low: "geringe" }[item.confidence] + " Sicherheit");
@@ -72,8 +102,7 @@ function chipsEditor(ctx, list, { focusKey, placeholder, make, plain = false }) 
   const rerender = ctx.rerender;
   const chips = h("div", { class: "chips" }, list.map((item, i) => {
     const text = plain ? item : item.text;
-    return h("span", { class: `chip ${plain ? "chip--plain" : originClass(item)}`, title: plain ? "" : itemTitle(item) },
-      plain ? null : h("span", { class: "chip__dot", "aria-hidden": "true" }),
+    return h("span", { class: `chip ${plain ? "chip--plain" : ""}`, title: plain ? "" : itemTitle(item) },
       h("span", { class: "chip__text", text }),
       h("button", { class: "chip__x", type: "button", "aria-label": `${text} entfernen`, text: "×",
         onclick: () => { list.splice(i, 1); rerender(); } }));
@@ -82,7 +111,7 @@ function chipsEditor(ctx, list, { focusKey, placeholder, make, plain = false }) 
   const add = () => {
     const text = input.value.trim().replace(/\s+/g, " ");
     if (!text) return;
-    if (!list.some((x) => (plain ? x : x.text).toLowerCase() === text.toLowerCase())) list.push(make(text));
+    if (!list.some((x) => (plain ? x : x.text).toLowerCase() === text.toLowerCase())) { list.push(make(text)); }
     rerender(focusKey);
   };
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
@@ -93,17 +122,22 @@ function chipsEditor(ctx, list, { focusKey, placeholder, make, plain = false }) 
 const userItem = (text) => ({ text, origin: "user", confidence: "high", rationale: "" });
 const userNeed = (text) => ({ ...userItem(text), role: "unknown", search_terms: [] });
 
-function row(ctx, { label, hint, field, known, body }) {
-  const p = ctx.state.profile;
-  const q = !known && field ? ((p.open_questions || []).find((o) => o.field === field)?.question || DEFAULT_QUESTIONS[field]) : null;
-  return h("div", { class: `row ${known ? "" : (field ? "row--open" : "")}` },
-    h("div", { class: "row__label" }, label, hint ? h("span", { class: "row__hint", text: hint }) : null),
-    h("div", { class: "row__body" }, q ? h("p", { class: "ask-q", text: q }) : null, body));
+// Alle Angaben sind optional; nur die Forschungsfrage selbst ist Pflicht (Startseite).
+function row(label, hint, ask, known, body) {
+  return h("div", { class: "row" },
+    h("div", { class: "row__label" }, label, h("span", { class: "opt", text: "optional" }),
+      hint ? h("span", { class: "row__hint", text: hint }) : null),
+    h("div", { class: "row__body" },
+      ask ? h("p", { class: "ask-q", text: ask }) : (known ? null : h("p", { class: "unknown", text: "unbekannt" })),
+      body));
+}
+
+function openQuestion(p, field, known) {
+  return known ? null : (((p.open_questions || []).find((o) => o.field === field) || {}).question || DEFAULT_QUESTIONS[field]);
 }
 
 function timeEditor(ctx) {
-  const p = ctx.state.profile;
-  const tp = p.time_period;
+  const tp = ctx.state.profile.time_period;
   const mk = (key, label) => {
     const el = h("input", { class: "input input--num", type: "number", min: "1800", max: "2100", step: "1", "aria-label": label,
       placeholder: label, dataset: { focus: `time_${key}` } });
@@ -115,6 +149,7 @@ function timeEditor(ctx) {
       tp.origin = tp.start === null ? "unknown" : "user";
       tp.confidence = tp.start === null ? "low" : "high";
       tp.rationale = "";
+     
       ctx.rerender(`time_${key}`);
     });
     return el;
@@ -126,83 +161,99 @@ function timeEditor(ctx) {
     tp.start !== null && tp.origin !== "user" ? h("p", { class: "row__hint", text: `${ORIGIN_LABELS[tp.origin]} (${{ high: "hohe", medium: "mittlere", low: "geringe" }[tp.confidence]} Sicherheit). ${tp.rationale || ""}` }) : null);
 }
 
-function frequencyEditor(ctx) {
-  const f = ctx.state.profile.frequency;
-  return h("div", { class: "row__body" }, h("div", { class: "check-group" }, FREQS.map((v) => {
-    const cb = h("input", { type: "checkbox", checked: f.values.includes(v), value: v });
-    cb.addEventListener("change", () => {
-      f.values = FREQS.filter((x) => (x === v ? cb.checked : f.values.includes(x)));
-      f.origin = f.values.length ? "user" : "unknown";
-      f.confidence = f.values.length ? "high" : "low";
-      ctx.rerender();
-    });
-    return h("label", { class: "check" }, cb, FREQ_LABELS[v]);
-  })));
+// Suchverfahren (BM25 | Embedding | Kombiniert): steuert `RecommendOptions.search_method`.
+function searchMethodSelect(ctx) {
+  const st = ctx.state;
+  const semOk = st.health ? st.health.semantic_search_configured : true;
+  const unknownCount = ["required_information", "time_period", "geographic_scope"].filter((k) => ctx.isUnknown(k)).length;
+  return h("div", { class: "search-block" }, h("fieldset", { class: "search-pick" },
+    h("legend", { text: "Suchverfahren" }),
+    h("div", { class: "search-pick__opts" }, SEARCH_OPTIONS.map((o) => {
+      const off = o.value === "embedding" && !semOk;
+      const note = o.value === "hybrid" && !semOk ? " Ohne API-Key läuft nur BM25." : "";
+      const input = h("input", { type: "radio", name: "search-method", value: o.value, checked: st.searchMethod === o.value, disabled: off });
+      input.addEventListener("change", () => { st.searchMethod = o.value; });
+      return h("label", { class: `pick ${off ? "pick--off" : ""}` }, input,
+        h("span", { class: "pick__body" }, h("b", { text: o.title }), h("small", { text: o.text + note + (off ? NO_KEY : "") })));
+    }))),
+    h("div", { class: "search-go" },
+      unknownCount ? h("p", { class: "start-hint", text: "Unbekannte Angaben blockieren die Suche nicht; sie werden in den Ergebnissen als unbekannt ausgewiesen." }) : null,
+      h("button", { class: "btn btn--primary btn--lg", type: "button", text: "Datensätze finden", onclick: () => ctx.search() })));
+}
+
+function searchSetup(ctx) {
+  const st = ctx.state;
+  const f = st.filters;
+  const periods = (ctx.catalog?.periodicities || []).filter((x) => x);
+  return h("div", { class: "search-setup" },
+    details("Weitere Einstellungen",
+      h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: f.assume_open_end_ongoing, onchange: (e) => { f.assume_open_end_ongoing = e.target.checked; } }),
+        h("span", {}, "Fehlendes Endjahr als „laufend“ annehmen", h("small", { text: "Annahme, nicht im Katalog belegt. Ohne Haken gilt das Ende als nicht dokumentiert." }))),
+      periods.length ? h("div", {}, h("strong", { text: "Periodizität eingrenzen" }),
+        h("div", { class: "check-group" }, periods.map((per) => h("label", { class: "check" },
+          h("input", { type: "checkbox", checked: f.periodicities.includes(per), onchange: (e) => {
+            f.periodicities = e.target.checked ? [...f.periodicities, per] : f.periodicities.filter((x) => x !== per); } }),
+          FREQ_LABELS[per] || per)))) : null),
+    null);
+}
+
+// Während des Streamings: nur bereits abgeschlossene Angaben, schreibgeschützt. Kein Profil, keine Bearbeitung.
+function livePreviewRows(pv) {
+  const staticChips = (texts) => h("div", { class: "chips" }, texts.map((t) => h("span", { class: "chip chip--plain chip--static" }, h("span", { class: "chip__text", text: t }))));
+  const rows = [];
+  if (pv?.research_subjects?.length) rows.push(["Forschungsgegenstand", staticChips(pv.research_subjects)]);
+  if (pv?.required_information?.length) rows.push(["Benötigte Informationen", staticChips(pv.required_information)]);
+  if (pv?.time_period) rows.push(["Zeitraum", h("p", { text: `${pv.time_period.start}${pv.time_period.end ? ` – ${pv.time_period.end}` : ""}` })]);
+  if (pv?.geographic_scope?.length) rows.push(["Geografische Abdeckung", staticChips(pv.geographic_scope)]);
+  return rows.length ? h("div", { class: "req" }, rows.map(([label, body]) =>
+    h("div", { class: "row" }, h("div", { class: "row__label", text: label }), h("div", { class: "row__body" }, body)))) : null;
 }
 
 export function profileView(ctx) {
   const st = ctx.state;
+  const live = !!st.analyzing;
   const p = st.profile;
-  const f = st.filters;
-  const unknownCount = ["required_information", "time_period", "observation_units", "geographic_scope", "frequency", "analysis_levels"]
-    .filter((k) => ctx.isUnknown(k)).length;
+  const question = live ? st.question : p.research_question;
 
-  const left = h("div", { class: "stack" },
+  const head = h("div", { class: "section-head" }, h("div", {}, h("h2", { text: "Datenbedarf" }),
+    h("p", { text: "Wähle das Suchverfahren und prüfe die abgeleiteten Anforderungen. Ergänze, was fehlt." })));
+  const ref = h("div", { class: "question-ref" }, h("small", { text: "Forschungsfrage" }), h("p", { text: question }));
+
+  if (live) {
+    return h("div", {}, head,
+      st.error ? h("p", { class: "banner banner--error", role: "alert", text: st.error }) : null,
+      ref, livePreviewRows(st.analyzing.preview),
+      h("p", { class: "live-note", role: "status", "aria-live": "polite", text: "Anforderungen werden abgeleitet …" }));
+  }
+
+  const timeKnown = p.time_period.start !== null;
+  const info = p.required_information.length > 0;
+  const geo = p.geographic_scope.length > 0;
+  return h("div", {},
+    h("button", { class: "btn btn--ghost back", type: "button", text: "← Andere Frage", onclick: () => ctx.goto(1) }),
+    head,
     banners(p.notices, "warn"),
     st.error ? h("p", { class: "banner banner--error", role: "alert", text: st.error }) : null,
-    h("div", { class: "question-card" }, h("small", { text: "Deine Forschungsfrage" }), h("p", { text: p.research_question }),
-      p.research_objective ? h("p", { class: "row__hint", text: `Ziel: ${p.research_objective.text}` }) : null),
-    h("div", { class: "card" }, h("div", { class: "req" },
-      row(ctx, { label: "Forschungsgegenstand", hint: "Worum geht es?", known: p.research_subjects.length > 0,
-        body: chipsEditor(ctx, p.research_subjects, { focusKey: "subjects", placeholder: "Gegenstand ergänzen", make: userItem }) }),
-      row(ctx, { label: "Benötigte Informationen", hint: "Variablen, Messgrößen", field: "required_information", known: p.required_information.length > 0,
-        body: chipsEditor(ctx, p.required_information, { focusKey: "info", placeholder: "Information ergänzen (z. B. Kreditvolumen)", make: userNeed }) }),
-      row(ctx, { label: "Untersuchungseinheiten", hint: "Worauf liegen die Daten vor?", field: "observation_units", known: p.observation_units.length > 0,
-        body: chipsEditor(ctx, p.observation_units, { focusKey: "units", placeholder: "Einheit ergänzen (z. B. Banken)", make: userItem }) }),
-      row(ctx, { label: "Analyseebene", hint: "Auf welcher Ebene analysierst du?", field: "analysis_levels", known: p.analysis_levels.length > 0,
-        body: chipsEditor(ctx, p.analysis_levels, { focusKey: "levels", placeholder: "Ebene ergänzen (z. B. Regionen)", make: userItem }) }),
-      row(ctx, { label: "Zeitraum", hint: "Jahre", field: "time_period", known: p.time_period.start !== null, body: timeEditor(ctx) }),
-      row(ctx, { label: "Frequenz", hint: "Zeitliche Auflösung", field: "frequency", known: p.frequency.values.length > 0, body: frequencyEditor(ctx) }),
-      row(ctx, { label: "Geografische Abdeckung", field: "geographic_scope", known: p.geographic_scope.length > 0,
-        body: chipsEditor(ctx, p.geographic_scope, { focusKey: "geo", placeholder: "Region ergänzen (z. B. Deutschland)", make: userItem }) }),
-      row(ctx, { label: "Verknüpfungsbedarf", hint: "Was muss verbunden werden?", known: p.linkage_requirements.length > 0,
-        body: chipsEditor(ctx, p.linkage_requirements, { focusKey: "linkage", placeholder: "Bedarf ergänzen (z. B. räumliche Zuordnung)", make: userItem }) })),
-      h("div", { class: "legend" },
-        h("span", { class: "l-explicit" }, h("i"), "steht in der Frage"), h("span", { class: "l-inferred" }, h("i"), "abgeleitet"),
-        h("span", { class: "l-user" }, h("i"), "von dir ergänzt"), h("span", { text: "gestrichelt = geringe Sicherheit" }))),
-    p.assumptions.length ? h("div", { class: "card card--flat" }, h("h3", { text: "Annahmen des Systems" }), bullets(p.assumptions)) : null,
-    details("Suchbegriffe und Synonyme anpassen",
+    ref, searchMethodSelect(ctx),
+    h("div", { class: "req" },
+      row("Forschungsgegenstand", "Worum geht es?", null, p.research_subjects.length > 0,
+        chipsEditor(ctx, p.research_subjects, { focusKey: "subjects", placeholder: "Gegenstand ergänzen", make: userItem })),
+      row("Benötigte Informationen", "Variablen, Messgrößen", openQuestion(p, "required_information", info), info,
+        chipsEditor(ctx, p.required_information, { focusKey: "info", placeholder: "Information ergänzen (z. B. Kreditvolumen)", make: userNeed })),
+      row("Zeitraum", "Jahre", openQuestion(p, "time_period", timeKnown), timeKnown, timeEditor(ctx)),
+      row("Geografische Abdeckung", null, openQuestion(p, "geographic_scope", geo), geo,
+        chipsEditor(ctx, p.geographic_scope, { focusKey: "geo", placeholder: "Region ergänzen (z. B. Deutschland)", make: userItem }))),
+    details("Suchbegriffe anpassen",
       h("p", { class: "row__hint", text: "Diese Begriffe steuern die Stichwortsuche. Der Datenkatalog ist überwiegend englisch." }),
       h("div", {}, h("strong", { text: "Suchbegriffe" }), chipsEditor(ctx, p.search_terms, { focusKey: "terms", placeholder: "Suchbegriff ergänzen", make: (t) => t, plain: true })),
-      h("div", {}, h("strong", { text: "Synonyme / alternative Fachbegriffe" }), chipsEditor(ctx, p.synonyms, { focusKey: "syn", placeholder: "Synonym ergänzen", make: (t) => t, plain: true }))));
-
-  const periods = (ctx.catalog?.periodicities || []).filter((x) => x);
-  const side = h("aside", { class: "card side sticky", "aria-label": "Suche starten" },
-    h("div", { class: "side__block" }, h("h3", { text: "Bereit für die Suche?" }),
-      h("p", { text: unknownCount ? `${plural(unknownCount, "Angabe ist", "Angaben sind")} noch offen. Du kannst sie ergänzen oder trotzdem suchen; Unbekanntes wird in den Ergebnissen als unbekannt ausgewiesen.` : "Alle Angaben sind ausgefüllt." }),
-      h("button", { class: "btn btn--primary btn--lg btn--block", type: "button", text: "Datensätze finden", onclick: () => ctx.search() })),
-    h("div", { class: "side__block" }, h("h3", { text: "Einstellungen" }),
-      h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: f.apply_time_filter, onchange: (e) => { f.apply_time_filter = e.target.checked; } }),
-        h("span", {}, "Zeitlich unpassende Datensätze ausblenden", h("small", { text: "Nur bei dokumentiert fehlender Überschneidung mit dem Zeitraum." }))),
-      h("label", { class: "toggle" }, h("input", { type: "checkbox", checked: f.assume_open_end_ongoing, onchange: (e) => { f.assume_open_end_ongoing = e.target.checked; } }),
-        h("span", {}, "Fehlendes Endjahr als „laufend“ annehmen", h("small", { text: "Annahme, nicht im Katalog belegt. Standard: Ende gilt als nicht dokumentiert." })))),
-    periods.length ? h("div", { class: "side__block" }, h("h3", { text: "Periodizität eingrenzen" }),
-      h("div", { class: "check-group" }, periods.map((per) => h("label", { class: "check" },
-        h("input", { type: "checkbox", checked: f.periodicities.includes(per), onchange: (e) => {
-          f.periodicities = e.target.checked ? [...f.periodicities, per] : f.periodicities.filter((x) => x !== per); } }),
-        FREQ_LABELS[per] || per)))) : null);
-
-  return h("div", {},
-    h("div", { class: "section-head" }, h("div", {}, h("h2", { text: "So habe ich deine Frage verstanden" }),
-      h("p", { text: "Prüfe die Angaben, ergänze Fehlendes und passe an, was nicht stimmt. Danach suche ich passende Datensätze." }))),
-    h("div", { class: "grid-2" }, left, side),
-    h("div", { class: "actions" }, h("button", { class: "btn", type: "button", text: "← Andere Frage", onclick: () => ctx.goto(1) }), h("span")));
+      h("div", {}, h("strong", { text: "Synonyme / alternative Fachbegriffe" }), chipsEditor(ctx, p.synonyms, { focusKey: "syn", placeholder: "Synonym ergänzen", make: (t) => t, plain: true }))),
+    searchSetup(ctx));
 }
 
 // ---------------------------------------------------------------- Datensätze
 function datasetCard(d) {
   const url = d.url ? safeUrl(d.url) : null;
-  const by = d.found_by.map((m) => h("span", { class: `tag ${m === "keywords" ? "tag--kw" : "tag--sem"}`, text: m === "keywords" ? "Stichwort-Treffer" : "Semantisch passend" }));
+  const by = d.found_by.map((m) => h("span", { class: "tag", text: m === "keywords" ? "Stichwort-Treffer" : "Semantisch passend" }));
   const reg = d.access.registration === null ? "Angabe fehlt" : (d.access.registration.join(", ") || "keine");
   const keyChecks = d.checks.filter((c) => ["time", "frequency", "unit"].includes(c.key));
   return h("article", { class: "card dcard" },
@@ -234,16 +285,16 @@ export function resultsView(ctx) {
   const found = r.datasets.length;
   return h("div", { class: "stack" },
     h("div", { class: "section-head" }, h("div", {}, h("h2", { text: found ? "Das sind relevante Datensätze" : "Keine passenden Datensätze gefunden" }),
-      h("p", { text: "Die Reihenfolge folgt der Suche (Stichwort und Semantik) und ist kein Qualitätsurteil. Es gibt keinen Gesamtscore." })),
+      h("p", { text: "Die Reihenfolge folgt der Suche und ist kein Qualitätsurteil. Es gibt keinen Gesamtscore." })),
       h("div", { class: "actions__right" },
         h("button", { class: "btn", type: "button", text: "← Anforderungen anpassen", onclick: () => ctx.goto(2) }),
         found ? h("button", { class: "btn btn--primary", type: "button", text: "Kombinationen ansehen →", onclick: () => ctx.goto(4) }) : null)),
     banners(r.notices, "info"),
     h("div", { class: "summary-bar" }, h("span", {}, h("b", { text: found }), " Datensätze"), h("span", {}, h("b", { text: r.combinations.length }), " Kombinationen"),
-      h("span", {}, "Suchmodus: ", h("b", { text: r.search_mode === "hybrid" ? "Stichwort + Semantik" : "nur Stichwort" })),
+      h("span", {}, "Suchverfahren: ", h("b", { text: SEARCH_MODE_LABELS[r.search_mode] || r.search_mode })),
       r.excluded.length ? h("span", {}, h("b", { text: r.excluded.length }), " ausgeblendet") : null),
     found ? r.datasets.map(datasetCard) : h("div", { class: "card empty" }, h("h3", { text: "Nichts Passendes im Katalog gefunden" }),
-      h("p", { text: "Ergänze Informationen oder Synonyme im Anforderungsprofil, lockere Filter oder formuliere die Frage um." })),
+      h("p", { text: "Ergänze Informationen oder Synonyme im Anforderungsprofil, wähle ein anderes Suchverfahren oder formuliere die Frage um." })),
     r.excluded.length ? h("div", { class: "card card--flat" }, details(`${plural(r.excluded.length, "Datensatz", "Datensätze")} durch Filter ausgeblendet`,
       h("ul", { class: "excluded" }, r.excluded.map((e) => h("li", {}, h("b", { text: e.abbreviation }), ` – ${e.name}. ${e.reason}`))))) : null);
 }

@@ -47,7 +47,7 @@ class RecommendationService:
                   options: RecommendOptions | None = None) -> RecommendationResponse:
         filters = filters or SearchFilters()
         options = options or RecommendOptions()
-        outcome = self.search.search(profile, filters, limit=options.top_datasets)
+        outcome = self.search.search(profile, filters, limit=options.top_datasets, method=options.search_method)
         cards = {c.abbreviation: c for c in outcome.cards}
         ids = [c.abbreviation for c in outcome.cards]
 

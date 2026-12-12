@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -12,6 +12,8 @@ from ..models.requirements import RequirementProfile
 
 class AnalyzeRequest(BaseModel):
     question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=2000)]
+    # Vom Nutzer gewähltes Ableitungsverfahren: "llm" (Sprachmodell) oder "rules" (Regeln, ohne LLM-Aufruf).
+    method: Literal["llm", "rules"] = "llm"
 
 
 class ProfileRequest(BaseModel):

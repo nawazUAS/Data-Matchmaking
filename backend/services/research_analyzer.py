@@ -1,8 +1,13 @@
 """Forschungsfragenanalyse: Forschungsfrage -> strukturiertes Anforderungsprofil.
 
-- Mit OpenAI-Key: strukturierte Ausgabe (JSON-Schema aus `LLMAnalysis`) über die Chat Completions API.
-- Ohne Key oder bei API-Fehlern: definierter Fallback auf die regelbasierte Analyse (`backend.core.question_analysis`).
-  Der Fallback wird im Profil ausgewiesen (`analysis_mode`, `notices`), nie verschwiegen.
+Der Nutzer wählt die Methode (`method`): "llm" oder "rules". Beide lösen unterschiedliche Verfahren aus.
+- "llm": strukturierte Ausgabe (JSON-Schema aus `LLMAnalysis`) über die Chat Completions API, optional gestreamt
+  (`ResearchAnalyzer.analyze_stream`). Ohne Key oder bei API-Fehlern: definierter Fallback auf die Regelanalyse,
+  der im Profil ausgewiesen wird (`analysis_mode`, `notices`), nie verschwiegen.
+- "rules": regelbasierte Analyse (`backend.core.question_analysis`) ohne jeden LLM-Aufruf.
+
+Beim Streaming sind unvollständige JSON-Teile nur eine Vorschau (`preview_from_snapshot`) für die Anzeige. Ein
+Profil entsteht ausschließlich aus der vollständigen, vom SDK gegen das Schema validierten Antwort.
 
 Das LLM interpretiert nur die Forschungsfrage. Es kennt keine Datensätze, Identifikatoren oder Mappings und
 hat im Schema kein Feld dafür. Die Ausgabe wird serverseitig validiert, bereinigt und begrenzt.
@@ -14,7 +19,8 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Protocol
+from collections.abc import Iterator
+from typing import Literal, Protocol
 
 from backend.core.lexicon import CONCEPTS
 from backend.core.question_analysis import analyze_question, build_query_terms
@@ -69,18 +75,38 @@ Regeln:
   da die Datensatzbeschreibungen englisch sind.
 - search_terms: englische Fachbegriffe für die Datensatzsuche (Datensatzbeschreibungen sind englisch), \
   synonyms: alternative englische und deutsche Fachbegriffe. Keine Datensatznamen.
-- open_questions: höchstens 4 gezielte Rückfragen, nur zu wirklich fehlenden, für die Suche wichtigen Angaben.
+- open_questions: höchstens 3 gezielte Rückfragen, nur zu den Feldern required_information, time_period und \
+  geographic_scope und nur, wenn die Angabe wirklich fehlt und für die Suche wichtig ist.
 - assumptions: Annahmen, die du getroffen hast, als kurze Sätze.
 - Antworte auf Deutsch (außer englischen Suchbegriffen).
 """
+
+
+AnalysisMethod = Literal["llm", "rules"]
 
 
 class AnalyzerBackend(Protocol):
     def analyze(self, question: str) -> LLMAnalysis: ...
 
 
+def _messages(question: str) -> list[dict]:
+    return [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": f"<forschungsfrage>\n{question}\n</forschungsfrage>"},
+    ]
+
+
+def _parsed(completion) -> LLMAnalysis:
+    message = completion.choices[0].message
+    if message.refusal:
+        raise ValueError("Das Modell hat die Analyse abgelehnt.")
+    if message.parsed is None:
+        raise ValueError("Keine strukturierte Antwort erhalten.")
+    return message.parsed
+
+
 class OpenAIAnalyzer:
-    """Ruft die OpenAI Chat Completions API mit strukturierter Ausgabe auf."""
+    """Ruft die OpenAI Chat Completions API mit strukturierter Ausgabe auf (optional gestreamt)."""
 
     def __init__(self, api_key: str, model: str, timeout_s: float = 30.0):
         from openai import OpenAI
@@ -90,19 +116,57 @@ class OpenAIAnalyzer:
 
     def analyze(self, question: str) -> LLMAnalysis:
         completion = self._client.chat.completions.parse(
-            model=self.model,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": f"<forschungsfrage>\n{question}\n</forschungsfrage>"},
-            ],
-            response_format=LLMAnalysis,
-        )
-        message = completion.choices[0].message
-        if message.refusal:
-            raise ValueError("Das Modell hat die Analyse abgelehnt.")
-        if message.parsed is None:
-            raise ValueError("Keine strukturierte Antwort erhalten.")
-        return message.parsed
+            model=self.model, messages=_messages(question), response_format=LLMAnalysis)
+        return _parsed(completion)
+
+    def stream(self, question: str) -> Iterator[str | LLMAnalysis]:
+        """Liefert fortlaufend den bisherigen JSON-Text (`str`, unvollständig!) und zuletzt die vollständige,
+        validierte `LLMAnalysis`. Nur der letzte Wert darf als Ergebnis behandelt werden."""
+        with self._client.chat.completions.stream(
+                model=self.model, messages=_messages(question), response_format=LLMAnalysis) as stream:
+            for event in stream:
+                if event.type == "content.delta":
+                    yield event.snapshot
+            completion = stream.get_final_completion()
+        yield _parsed(completion)
+
+
+# --------------------------------------------------------------------------- Streaming-Vorschau
+def _complete_items(value, key: str = "text") -> list[str]:
+    """Texte bereits abgeschlossener Einträge: `origin` folgt im Schema auf `text`, ist es da, ist `text` fertig."""
+    if not isinstance(value, list):
+        return []
+    out = []
+    for x in value:
+        if isinstance(x, dict) and "origin" in x and isinstance(x.get(key), str) and x[key].strip():
+            out.append(_clip(x[key], 300))
+    return out
+
+
+def preview_from_snapshot(snapshot: str) -> dict | None:
+    """Anzeige-Vorschau aus unvollständigem LLM-JSON. Enthält nur schon abgeschlossene Angaben und ist
+    kein Profil; sie wird nie für Suche oder Bearbeitung verwendet. None = noch nichts Verwertbares."""
+    import jiter
+
+    try:
+        data = jiter.from_json(snapshot.encode("utf-8"), partial_mode="on")
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    period = data.get("time_period")
+    time_period = None
+    if isinstance(period, dict) and "origin" in period:  # Jahre stehen vor `origin`, sind also abgeschlossen
+        start, end = period.get("start"), period.get("end")
+        if isinstance(start, int) and not isinstance(start, bool):
+            time_period = {"start": start, "end": end if isinstance(end, int) and not isinstance(end, bool) else None}
+    preview = {
+        "research_subjects": _complete_items(data.get("research_subjects")),
+        "required_information": _complete_items(data.get("required_information")),
+        "time_period": time_period,
+        "geographic_scope": _complete_items(data.get("geographic_scope")),
+    }
+    return preview if any(preview.values()) else None
 
 
 # --------------------------------------------------------------------------- Bereinigung
@@ -243,10 +307,17 @@ class ResearchAnalyzer:
     def llm_configured(self) -> bool:
         return self.backend is not None
 
-    def analyze(self, question: str) -> RequirementProfile:
+    @staticmethod
+    def _clean(question: str) -> str:
         question = re.sub(r"\s+", " ", question or "").strip()[:MAX_QUESTION_CHARS]
         if len(question) < 3:
             raise ValueError("Bitte geben Sie eine Forschungsfrage ein.")
+        return question
+
+    def analyze(self, question: str, method: AnalysisMethod = "llm") -> RequirementProfile:
+        question = self._clean(question)
+        if method == "rules":  # ausdrücklich gewählt: kein LLM-Aufruf, kein Hinweis auf einen Fallback
+            return profile_from_rules(question)
         if self.backend is None:
             return profile_from_rules(
                 question, ["Kein OpenAI-API-Key konfiguriert: Die Forschungsfrage wurde regelbasiert analysiert. "
@@ -258,6 +329,37 @@ class ResearchAnalyzer:
             return profile_from_rules(
                 question, ["Die KI-Analyse war nicht verfügbar; es wurde die regelbasierte Analyse verwendet. "
                            "Bitte prüfen und ergänzen Sie die Angaben."])
+
+    def analyze_stream(self, question: str, method: AnalysisMethod = "llm") -> Iterator[tuple[str, object]]:
+        """Ereignisse `("preview", dict)` (nur Anzeige) und genau ein abschließendes `("final", RequirementProfile)`.
+
+        Backends ohne `stream` (und die Regelanalyse) liefern nur `final`. Fehler führen wie bei `analyze`
+        zum ausgewiesenen Fallback; unvollständige Teile werden nie als Profil verwendet.
+        """
+        question = self._clean(question)
+        stream = getattr(self.backend, "stream", None) if method == "llm" else None
+        if stream is None:
+            yield "final", self.analyze(question, method)
+            return
+        last: dict | None = None
+        try:
+            for part in stream(question):
+                if isinstance(part, str):
+                    preview = preview_from_snapshot(part)
+                    if preview and preview != last:
+                        last = preview
+                        yield "preview", preview
+                else:
+                    profile = profile_from_llm(question, part)
+                    break
+            else:
+                raise ValueError("Keine vollständige Antwort erhalten.")
+        except Exception as exc:  # unvollständig oder fehlerhaft -> definierter Fallback, nichts Halbfertiges
+            log.warning("LLM-Analyse (Stream) fehlgeschlagen (%s); Fallback auf Regeln.", type(exc).__name__)
+            profile = profile_from_rules(
+                question, ["Die KI-Analyse war nicht verfügbar; es wurde die regelbasierte Analyse verwendet. "
+                           "Bitte prüfen und ergänzen Sie die Angaben."])
+        yield "final", profile
 
 
 def concept_terms(text: str) -> list[str]:

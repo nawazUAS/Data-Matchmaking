@@ -36,6 +36,7 @@ class Settings:
     datasets_path: Path = ROOT / "data" / "datasets.json"
     mapping_path: Path = ROOT / "data" / "mapping.json"
     frontend_dir: Path = ROOT / "frontend"
+    images_dir: Path = ROOT / "images"  # Logos (Hochschule, Bundesbank), unverändert ausgeliefert
     cache_dir: Path = ROOT / ".cache"
 
     @property

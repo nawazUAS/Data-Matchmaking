@@ -17,6 +17,11 @@ export const ORIGIN_LABELS = {
   explicit: "steht in der Frage", inferred: "abgeleitet", user: "von dir", unknown: "noch unbekannt",
 };
 
+// Tooltip: kleines „?“ im Kreis, Text per CSS (kein Inline-Skript nötig); auch per Tastatur erreichbar.
+export function help(text) {
+  return h("span", { class: "help", tabindex: "0", role: "img", "aria-label": text, "data-tip": text, text: "?" });
+}
+
 export function statusPill(status, text) {
   const meta = STATUS[status] || STATUS.unknown;
   return h("span", { class: `st st--${status}`, title: meta.label },

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
 Code = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+
+# Suchverfahren der Datensatzsuche: nur BM25, nur Embeddings oder beides per RRF-Fusion.
+SearchMethod = Literal["bm25", "embedding", "hybrid"]
 
 
 class SearchFilters(BaseModel):
@@ -22,6 +25,7 @@ class SearchFilters(BaseModel):
 
 
 class RecommendOptions(BaseModel):
+    search_method: SearchMethod = "hybrid"
     top_datasets: int = Field(default=8, ge=3, le=15)
     max_combinations: int = Field(default=6, ge=1, le=10)
     max_set_size: int = Field(default=2, ge=2, le=3)

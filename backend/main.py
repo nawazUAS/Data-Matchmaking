@@ -47,6 +47,9 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         return JSONResponse(status_code=500, content={"detail": "Interner Fehler. Bitte erneut versuchen."})
 
     app.include_router(router)
+    images = app.state.services.settings.images_dir
+    if images.is_dir():  # vor dem Frontend-Mount, sonst würde "/" die Route verdecken
+        app.mount("/images", StaticFiles(directory=images), name="images")
     frontend = app.state.services.settings.frontend_dir
     if frontend.is_dir():
         app.mount("/", StaticFiles(directory=frontend, html=True), name="frontend")

@@ -79,7 +79,7 @@ class ExcludedDataset(BaseModel):
 
 
 class SearchResponse(BaseModel):
-    search_mode: Literal["hybrid", "keywords_only"]
+    search_mode: Literal["hybrid", "keywords_only", "semantic_only"]
     query_terms: list[str]
     datasets: list[DatasetCard]
     excluded: list[ExcludedDataset]
@@ -169,7 +169,7 @@ class FurtherDataset(BaseModel):
 
 
 class RecommendationResponse(BaseModel):
-    search_mode: Literal["hybrid", "keywords_only"]
+    search_mode: Literal["hybrid", "keywords_only", "semantic_only"]
     query_terms: list[str]
     datasets: list[DatasetCard]
     excluded: list[ExcludedDataset]

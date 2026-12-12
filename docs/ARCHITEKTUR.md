@@ -33,7 +33,7 @@ flowchart LR
 | Metadatenprüfungen | `backend/services/metadata_checks.py` | Zeit (Jahresebene), Frequenz, Einheit (Heuristik aus `category`), Raum, Identifikatoren |
 | Kompatibilitätsengine | `backend/services/compatibility_engine.py` | Graph, Pfade, Join-Plan (Spannbaum), Graph-Teilansicht |
 | Empfehlung | `backend/services/recommendation.py` | Hauptempfehlung (1 bis 3 Datensätze), wenige Alternativen, Platzierung aller Treffer, Hinweise, Einzeldatensätze mit Kombinierbarkeit |
-| API | `backend/api/routes.py` | `/api/health`, `/api/catalog/options`, `/api/analyze`, `/api/profile/refresh`, `/api/search`, `/api/recommend` |
+| API | `backend/api/routes.py` | `/api/health`, `/api/catalog/options`, `/api/analyze`, `/api/analyze/stream` (NDJSON), `/api/profile/refresh`, `/api/search`, `/api/recommend` |
 | Frontend | `frontend/` | Fünf Ansichten, SVG-Graph, kein Framework |
 
 ## 4. Hybride Suche

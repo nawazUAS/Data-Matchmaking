@@ -11,9 +11,12 @@ const state = {
   profile: null,
   result: null,
   error: "",
-  loading: null,
+  loading: null,      // Text der (dezenten) Ladeanzeige bei der Suche
+  analyzing: null,    // { preview } solange die Ableitung läuft (Streaming); nie ein Profil
+  method: "llm",      // Ableitung (Startseite gewählt): "llm" | "rules"
+  searchMethod: "hybrid", // Suche: "bm25" | "embedding" | "hybrid"
   health: null,
-  filters: { apply_time_filter: true, periodicities: [], identifiers_any: [], categories: [], assume_open_end_ongoing: false },
+  filters: { apply_time_filter: true, periodicities: [], identifiers_any: [], categories: [], assume_open_end_ongoing: true },
 };
 
 const ctx = {
@@ -26,6 +29,7 @@ const ctx = {
   reset,
   isUnknown(field) {
     const p = state.profile;
+    if (!p) return true;
     if (field === "time_period") return p.time_period.start === null;
     if (field === "frequency") return p.frequency.values.length === 0;
     return (p[field] || []).length === 0;
@@ -34,11 +38,12 @@ const ctx = {
 
 const mainEl = document.getElementById("main");
 const stepperEl = document.getElementById("stepper");
-const pillsEl = document.getElementById("status-pills");
+
+const busy = () => !!state.loading || !!state.analyzing;
 
 function maxStep() {
   if (state.result) return 5;
-  if (state.profile) return 2;
+  if (state.profile || state.analyzing) return 2;
   return 1;
 }
 
@@ -48,22 +53,11 @@ function renderStepper() {
     const n = i + 1;
     const cls = n === state.step ? "step--current" : n < state.step ? "step--done" : "";
     stepperEl.append(h("button", {
-      class: `step ${cls}`, type: "button", disabled: n > maxStep() || !!state.loading,
+      class: `step ${cls}`, type: "button", disabled: n > maxStep() || busy(),
       "aria-current": n === state.step ? "step" : null,
       onclick: () => goto(n),
-    }, h("span", { class: "step__num", text: n < state.step ? "✓" : n }), h("span", { class: "step__label", text: label })));
+    }, h("span", { class: "step__num", text: n }), h("span", { class: "step__label", text: label })));
   });
-}
-
-function renderPills() {
-  clear(pillsEl);
-  if (!state.health) return;
-  const on = state.health.llm_configured;
-  pillsEl.append(
-    h("span", { class: `pill ${on ? "pill--on" : "pill--off"}`, text: on ? "KI-Analyse aktiv" : "KI-Analyse aus (Regelanalyse)" }),
-    h("span", { class: `pill ${state.health.semantic_search_configured ? "pill--on" : "pill--off"}`,
-      text: state.health.semantic_search_configured ? "Semantische Suche aktiv" : "Nur Stichwortsuche" }),
-    h("span", { class: "pill", text: `${state.health.datasets} Datensätze im Katalog` }));
 }
 
 function loadingView() {
@@ -72,12 +66,10 @@ function loadingView() {
 
 function render(focusKey) {
   renderStepper();
-  renderPills();
   clear(mainEl);
   let view;
   if (state.loading) view = loadingView();
-  else if (state.step === 1) view = startView(ctx);
-  else if (state.step === 2 && state.profile) view = profileView(ctx);
+  else if (state.step === 2 && (state.analyzing || state.profile)) view = profileView(ctx);
   else if (state.step === 3 && state.result) view = resultsView(ctx);
   else if (state.step === 4 && state.result) view = combinationsView(ctx);
   else if (state.step === 5 && state.result) view = recommendationView(ctx);
@@ -92,7 +84,7 @@ function render(focusKey) {
 function rerender(focusKey) { render(focusKey); }
 
 function goto(step) {
-  if (state.loading || step > maxStep()) return;
+  if (busy() || step > maxStep()) return;
   state.step = step;
   state.error = "";
   render();
@@ -100,22 +92,28 @@ function goto(step) {
   mainEl.focus({ preventScroll: true });
 }
 
+// Ableitung des Anforderungsprofils (gestreamt). Während des Streams werden nur abgeschlossene Teile als
+// schreibgeschützte Vorschau gezeigt; das Profil (und damit jede Bearbeitung/Suche) entsteht erst mit `final`.
 async function analyze(question) {
   const q = (question || "").trim();
-  if (q.length < 3) return;
+  if (q.length < 3 || busy()) return;
   state.question = q;
   state.error = "";
-  state.loading = "Ich analysiere deine Forschungsfrage …";
+  const hadProfile = !!state.profile;
+  state.analyzing = { preview: null };
+  state.step = 2;
   render();
+  window.scrollTo({ top: 0 });
   try {
-    state.profile = await api.analyze(q);
+    state.profile = await api.analyzeStream(q, state.method, (preview) => {
+      if (state.analyzing) { state.analyzing.preview = preview; render(); }
+    });
     state.result = null;
-    state.step = 2;
   } catch (err) {
     state.error = err.message;
-    state.step = 1;
+    state.step = hadProfile ? 2 : 1;
   } finally {
-    state.loading = null;
+    state.analyzing = null;
     render();
     window.scrollTo({ top: 0 });
   }
@@ -129,10 +127,11 @@ async function search() {
     return;
   }
   state.error = "";
-  state.loading = "Ich durchsuche den Katalog und prüfe Verknüpfungen …";
+  state.loading = "Katalog wird durchsucht und Verknüpfungen werden geprüft …";
   render();
   try {
-    state.result = await api.recommend(state.profile, state.filters, { top_datasets: 8, max_combinations: 6, max_set_size: 2 });
+    state.result = await api.recommend(state.profile, state.filters,
+      { top_datasets: 8, max_combinations: 6, max_set_size: 2, search_method: state.searchMethod });
     state.step = 3;
   } catch (err) {
     state.error = err.message;
@@ -145,6 +144,7 @@ async function search() {
 }
 
 function reset() {
+  if (busy()) return;
   state.step = 1;
   state.question = "";
   state.profile = null;
@@ -154,12 +154,14 @@ function reset() {
   window.scrollTo({ top: 0 });
 }
 
-document.getElementById("brand").addEventListener("click", () => { if (!state.loading) reset(); });
+document.getElementById("brand").addEventListener("click", reset);
 
 async function init() {
   render();
   try {
     [state.health, ctx.catalog] = await Promise.all([api.health(), api.catalogOptions()]);
+    // Ohne API-Key kann keine LLM-Ableitung laufen: die Auswahl startet ehrlich bei „regelbasiert“.
+    if (!state.health.llm_configured) state.method = "rules";
   } catch (err) {
     state.error = err.message;
   }

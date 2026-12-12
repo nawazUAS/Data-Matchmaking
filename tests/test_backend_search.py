@@ -240,3 +240,51 @@ def test_empty_profile_terms_give_notice(catalog):
     s, _ = _search(catalog, None)
     out = s.search(profile(research_question="ein zwei drei"))
     assert out.cards == [] and any("Suchbegriffe" in n for n in out.notices)
+
+
+# --------------------------------------------------------------------------- Wählbare Suchverfahren
+def _method_catalog(make_catalog):
+    return make_catalog([
+        raw_dataset("FLD", name="Inundation events archive", category="Households"),
+        raw_dataset("CRD", name="Loan register", category="Banks"),
+        raw_dataset("KW", name="Credit statistics", category="Banks"),
+    ])
+
+
+def test_bm25_method_ignores_embeddings(make_catalog):
+    emb = FakeEmbedder()
+    s, _ = _search(_method_catalog(make_catalog), emb)
+    out = s.search(profile(research_question="credit", search_terms=["credit"]), method="bm25")
+    assert out.mode == "keywords_only" and emb.calls == 0 and not out.notices
+    assert out.cards and all(c.found_by == ["keywords"] for c in out.cards)
+
+
+def test_embedding_method_uses_only_semantic_ranking(make_catalog):
+    s, _ = _search(_method_catalog(make_catalog), FakeEmbedder())
+    p = profile(research_question="Hochwasser", search_terms=["flood"])
+    out = s.search(p, method="embedding")
+    assert out.mode == "semantic_only"
+    assert out.cards and all(c.found_by == ["semantic"] and c.keyword_rank is None for c in out.cards)
+    assert out.cards[0].abbreviation == "FLD" and not any(c.matched_terms for c in out.cards)
+
+
+def test_methods_produce_different_results(make_catalog):
+    s, _ = _search(_method_catalog(make_catalog), FakeEmbedder())
+    p = profile(research_question="credit flood", search_terms=["credit"])
+    found = {m: {c.abbreviation for c in s.search(p, method=m).cards} for m in ("bm25", "embedding", "hybrid")}
+    assert "FLD" not in found["bm25"] and "KW" in found["bm25"]  # nur Wortübereinstimmung
+    assert "FLD" in found["embedding"]
+    assert found["hybrid"] == found["bm25"] | found["embedding"]
+    assert found["bm25"] != found["embedding"]
+
+
+def test_embedding_method_without_embedder_does_not_silently_use_bm25(catalog):
+    s, _ = _search(catalog, None)
+    out = s.search(profile(research_question="Kredite von Banken"), method="embedding")
+    assert out.cards == [] and any("anderes Suchverfahren" in n for n in out.notices)
+
+
+def test_embedding_method_failure_reports_unavailable(catalog):
+    s, _ = _search(catalog, BrokenEmbedder())
+    out = s.search(profile(research_question="Kredite von Banken"), method="embedding")
+    assert out.cards == [] and any("nicht erreichbar" in n for n in out.notices)

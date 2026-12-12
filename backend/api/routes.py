@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import logging
+from collections.abc import Iterator
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import StreamingResponse
 
 from ..container import Services
 from ..models.requirements import RequirementProfile
@@ -41,9 +44,30 @@ def catalog_options(request: Request) -> CatalogOptions:
 @router.post("/analyze", response_model=RequirementProfile)
 def analyze(body: AnalyzeRequest, request: Request) -> RequirementProfile:
     try:
-        return services(request).analyzer.analyze(body.question)
+        return services(request).analyzer.analyze(body.question, body.method)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/analyze/stream")
+def analyze_stream(body: AnalyzeRequest, request: Request) -> StreamingResponse:
+    """Streamt die Ableitung als NDJSON: `preview` (nur Anzeige, unvollständig) und genau ein `final` (Profil).
+
+    Vorschau-Zeilen sind kein Anforderungsprofil. Nur `final` ist ein vollständig validiertes Profil.
+    """
+    analyzer = services(request).analyzer
+
+    def lines() -> Iterator[str]:
+        try:
+            for kind, payload in analyzer.analyze_stream(body.question, body.method):
+                data = payload.model_dump(mode="json") if kind == "final" else payload
+                yield json.dumps({"type": kind, "data": data}, ensure_ascii=False) + "\n"
+        except Exception as exc:  # keine Details an den Nutzer; Ursache nur im Log
+            log.error("Streaming-Analyse fehlgeschlagen (%s)", type(exc).__name__, exc_info=True)
+            yield json.dumps({"type": "error", "detail": "Die Analyse ist fehlgeschlagen. Bitte erneut versuchen."}) + "\n"
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @router.post("/profile/refresh", response_model=RequirementProfile)
@@ -55,7 +79,8 @@ def refresh_profile(body: ProfileRequest) -> RequirementProfile:
 @router.post("/search", response_model=SearchResponse)
 def search(body: SearchRequest, request: Request) -> SearchResponse:
     s = services(request)
-    outcome = s.search.search(body.profile, body.filters, limit=body.options.top_datasets)
+    outcome = s.search.search(body.profile, body.filters, limit=body.options.top_datasets,
+                              method=body.options.search_method)
     return SearchResponse(search_mode=outcome.mode, query_terms=outcome.query_terms, datasets=outcome.cards,
                           excluded=outcome.excluded, notices=outcome.notices)
 

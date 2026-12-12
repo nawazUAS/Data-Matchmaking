@@ -7,8 +7,8 @@ Das System ist eine **Entscheidungsunterstützung auf Basis von Katalog-Metadate
 ## Workflow
 
 1. **Frage**: „Was möchtest du erforschen?“ – Forschungsfrage in natürlicher Sprache.
-2. **Datenbedarf**: Ein Anforderungsprofil (Gegenstand, Informationen, Einheiten, Analyseebene, Zeitraum, Frequenz, Raum, Verknüpfungsbedarf). Jede Angabe zeigt ihre Herkunft (steht in der Frage / abgeleitet / von dir) und ihre Sicherheit. Fehlendes wird als gezielte Rückfrage (höchstens vier) angeboten. Alles ist editierbar.
-3. **Datensätze**: Hybride Suche (BM25 + Embeddings) mit Begründung, Zeitraum, Identifikatoren, Zugang und Prüfstatus je Datensatz.
+2. **Datenbedarf**: Du wählst die Methode zur Ableitung (LLM-basiert mit Streaming oder regelbasiert). Das Profil enthält Forschungsgegenstand, benötigte Informationen, Zeitraum und geografische Abdeckung; alle Angaben sind editierbar und keine blockiert die Suche. Fehlendes wird als gezielte Rückfrage (höchstens drei) angeboten.
+3. **Datensätze**: Suchverfahren nach Wahl (BM25, Embedding oder Kombiniert = BM25 + Embeddings) mit Begründung, Zeitraum, Identifikatoren, Zugang und Prüfstatus je Datensatz.
 4. **Verknüpfungen**: Direkte und indirekte Verknüpfungspfade (inklusive mehrstufiger Ketten) der vorgeschlagenen Datengrundlagen mit Graphdarstellung, zeitlichen und strukturellen Einschränkungen.
 5. **Empfehlung**: Überschaubare Vorschläge mit Begründung, Einschränkungen und offenen Informationen; weitere relevante Datensätze ohne dokumentierte Verknüpfung bleiben sichtbar (nicht ausgeschlossen).
 
