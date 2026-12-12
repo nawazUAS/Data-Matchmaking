@@ -107,7 +107,7 @@ Die dritte Aussage ist **nicht** „nicht kombinierbar“. Sechs Datensätze (BA
 
 ### 3.7 Funktion 4: Empfehlung
 
-`recommend()` liefert Einzeltreffer mit Statusmatrix, Kombinationen, Einschränkungen (u. a. aktive Annahmen, K.-o.-Datensätze, Filterausschlüsse, nicht unterscheidbare Varianten wie BISTA-DOM/BISTA-MOF, BAKIS-M/BAKIS-W) und fehlende Informationen. „Nicht unterscheidbar“ wird aus dem Katalog abgeleitet (gleiche Periodizität, Kategorie, Identifikatoren, Zeitraum, Teilbestände identisch oder Teilmenge), nicht hart codiert.
+`recommend()` liefert Einzeltreffer mit Statusmatrix, eine Hauptempfehlung (1 bis 3 Datensätze), wenige Alternativen, Einschränkungen (u. a. aktive Annahmen, K.-o.-Datensätze, Filterausschlüsse, nicht unterscheidbare Varianten wie BISTA-DOM/BISTA-MOF, BAKIS-M/BAKIS-W) und fehlende Informationen. „Nicht unterscheidbar“ wird aus dem Katalog abgeleitet (gleiche Periodizität, Kategorie, Identifikatoren, Zeitraum, Teilbestände identisch oder Teilmenge), nicht hart codiert.
 
 ## 4. Herkunft der Entwurfsentscheidungen
 
@@ -125,6 +125,9 @@ Die dritte Aussage ist **nicht** „nicht kombinierbar“. Sechs Datensätze (BA
 | Beobachtungseinheit aus `category` | eigene Heuristik `[D]` |
 | Aggregation feiner → gröber gilt als erfüllt | Annahme (INT-001: „meist lösbar“), in der Ausgabe ausgewiesen |
 | Drei Ebenen der Kombinationsprüfung, Verknüpfungsplan | eigene Ableitung `[D]` |
+| Hauptempfehlung aus 1 bis 3 Datensätzen, nur mit eigenem Bedarfsbeitrag je Datensatz und dokumentierter Verknüpfung aller Paare | eigene Ableitung `[D]` (Hauptvariable als K.-o. INT-001, Substitute/Ergänzung INT-002) |
+| Mapping bestimmt nie Rang oder Auswahl, nur Zulässigkeit und Beschreibung (direkt besser als indirekt gilt für die Verknüpfungsqualität, GES-002) | eigene Ableitung `[D]`; kein Gesamtscore: Expertenaussage GES-005 |
+| Alternativen (höchstens 3) nur mit nachvollziehbarem Mehrwert; Einzeldatensätze unabhängig sichtbar | eigene Ableitung `[D]`; überschaubare Zahl INT-001, Zusatzvorschläge INT-002 |
 | BM25 mit Lexikon statt Embeddings | Projektentscheidung `[D]` |
 
 Aussagen mit `[D]` oder `[U]` in der Gesprächsdokumentation werden nicht als Expertenaussage wiedergegeben.

@@ -32,7 +32,7 @@ flowchart LR
 | Hybride Suche | `backend/services/dataset_search.py` | Filter → BM25 (Top 15) und Semantik (Top 10) → Reciprocal Rank Fusion (k = 60) → Begründungen, Prüfungen, Abdeckung je Informationsbedarf |
 | Metadatenprüfungen | `backend/services/metadata_checks.py` | Zeit (Jahresebene), Frequenz, Einheit (Heuristik aus `category`), Raum, Identifikatoren |
 | Kompatibilitätsengine | `backend/services/compatibility_engine.py` | Graph, Pfade, Join-Plan (Spannbaum), Graph-Teilansicht |
-| Empfehlung | `backend/services/recommendation.py` | Kombinationen (Größe 2, bis 3 möglich), Auswahl, Hinweise, weitere Datensätze |
+| Empfehlung | `backend/services/recommendation.py` | Hauptempfehlung (1 bis 3 Datensätze), wenige Alternativen, Platzierung aller Treffer, Hinweise, Einzeldatensätze mit Kombinierbarkeit |
 | API | `backend/api/routes.py` | `/api/health`, `/api/catalog/options`, `/api/analyze`, `/api/profile/refresh`, `/api/search`, `/api/recommend` |
 | Frontend | `frontend/` | Fünf Ansichten, SVG-Graph, kein Framework |
 
@@ -59,13 +59,31 @@ Pfadsuche je Datensatzpaar:
 2. **Indirekt**: kürzeste Pfade im reinen Mapping-Teilgraphen zwischen den Identifikatoren beider Datensätze (`all_shortest_paths`, höchstens 3 Pfade angezeigt). Jeder Schritt ist eine dokumentierte Mapping-Tabelle; ab zwei Schritten weist ein Hinweis auf mögliche Informationsverluste hin (GES-002, nicht quantifizierbar).
 3. **Keine erkannt**: Formulierung „nicht dokumentiert“, nie „nicht kombinierbar“. Identifikatoren ohne Mapping-Eintrag (z. B. `ISIN`, `SYSNR`, `PATSTAT_CD`) werden genannt.
 
-Auf Mengenebene bestimmt ein minimaler Spannbaum über die Paarverknüpfungen den Join-Plan; Zusammenhangskomponenten zeigen getrennte Gruppen. Mengen aus drei Datensätzen sind implementiert (`RecommendOptions.max_set_size`, UI nutzt zunächst 2).
+Auf Mengenebene bestimmt ein minimaler Spannbaum über die Paarverknüpfungen den Join-Plan; Zusammenhangskomponenten zeigen getrennte Gruppen. Mengen aus drei Datensätzen sind möglich (`RecommendOptions.max_set_size` 2 bis 3, die UI sendet 3); in der Empfehlung müssen bei drei Datensätzen alle Paare dokumentiert verknüpfbar sein.
 
 Ergänzende Prüfungen je Paar: gemeinsamer Zeitraum (Jahresebene, `conflict` nur bei dokumentiert fehlender Überschneidung), Periodizität (Unterschied = `limited`, Aggregation meist möglich, INT-001), Beobachtungseinheit (Heuristik aus `category`), Raum (immer `unknown`), tatsächliche Überschneidung (immer `unknown`).
 
 ## 6. Empfehlung
 
-Es werden nur Kombinationen vorgeschlagen, die (a) dokumentiert verknüpfbar sind, (b) keinen dokumentierten Zeitwiderspruch haben und (c) nicht aus zwei laut Katalog ununterscheidbaren Varianten bestehen. Anzeigereihenfolge: Verknüpfungsart, Mapping-Schritte, Komplementarität (unterschiedliche Kategorie bzw. Abdeckung), Zeitstatus, Suchrang – kein Qualitätsurteil. Rollen (abhängig/erklärend/Kontrolle/Kontext) erscheinen nur, wenn das LLM sie für einen Informationsbedarf ableiten konnte und der Datensatz ihn laut Textindiz abdeckt.
+**Trennung der drei Fragen** (je eigene Komponente, keine Vermischung):
+
+| Frage | Komponente | Ausgabe |
+|---|---|---|
+| Relevanz: Passt der Datensatz zur Forschungsfrage? | `dataset_search` (BM25, Embeddings, RRF) | Suchrang, Abdeckung je Informationsbedarf (Textindiz) |
+| Individuelle Eignung: Passen Zeit, Frequenz, Einheit? | `metadata_checks` | Status `ok`/`limited`/`conflict`/`unknown`/`not_evaluated` je Datensatz |
+| Kombinierbarkeit: Gibt es eine dokumentierte Verknüpfung? | `compatibility_engine` | `direct`/`indirect`/`none_derivable`/`not_assessable` (Linktexte `LABEL_*`) |
+
+Die Mapping-Struktur beeinflusst weder den Suchrang noch die Auswahl der Treffer noch die Reihenfolge der Kandidaten. Eine dokumentierte Verknüpfung ist ausschließlich die *Voraussetzung*, mehrere Datensätze zu einer Datengrundlage zusammenzufassen.
+
+**Hauptempfehlung.** Kandidaten sind Einzeldatensätze und Mengen aus 2 bis 3 Datensätzen. Eine Menge ist nur zulässig, wenn (a) jeder Datensatz mindestens einen Informationsbedarf abdeckt, den kein anderer der Menge abdeckt (inhaltlicher Beitrag), (b) alle Paare dokumentiert verknüpfbar sind (ein Pfad über einen Zwischendatensatz genügt bei drei Datensätzen nicht), (c) keine laut Katalog ununterscheidbaren Varianten gemeinsam vorkommen und (d) kein dokumentierter Zeitwiderspruch besteht. Die Reihenfolge ist lexikographisch nach sichtbaren Kriterien (`MAIN_CRITERIA`): Abdeckung zentraler Bedarfe, Sparsamkeit, ergänzende Bedarfe und individuelle Eignung, erst dann Suchreihenfolge. Es gibt keinen gewichteten Gesamtscore. Verknüpfungsart, Zahl der Mapping-Schritte, Zahl gemeinsamer Identifikatoren und Graphnähe gehen nicht ein (eigene Ableitung `[D]`, gestützt auf INT-001 für die Hauptvariable und GES-005 für „keine Gewichtung“).
+
+**Alternativen** (höchstens 3, `ALT_CRITERIA`): decken mindestens dieselben Bedarfe ab wie die Hauptempfehlung und bieten nachvollziehbaren Mehrwert (zusätzlicher Bedarf, oder dokumentiert andere Kategorie/Periodizität/Zeitraum). Je Alternative werden `added_value` und `differences_to_main` ausgegeben. `max_combinations` ist die Obergrenze für Hauptempfehlung plus Alternativen.
+
+**Einzeldatensätze.** Jeder gefundene Datensatz erscheint in `placements` (`main`/`alternative`/`individual`). Alle nicht in der Hauptempfehlung enthaltenen stehen in `further_datasets`, mit Kombinierbarkeit gegenüber der Hauptempfehlung. „Keine Verknüpfung erkannt“ (`none_derivable`) und „nicht beurteilbar, weil Identifikatoren fehlen“ (`not_assessable`) werden unterschieden und nie als „nicht kombinierbar“ formuliert (GES-002: Direkt besser als indirekt gilt nur als Beschreibung der Verknüpfung).
+
+**Keine Erweiterung ohne Grund.** Deckt ein Datensatz bereits alle zuordenbaren Bedarfe ab, bleibt die Hauptempfehlung ein Einzeldatensatz. Lässt sich kein Bedarf zuordnen, wird der höchstplatzierte Treffer als Einzeldatensatz ausgegeben, ohne Ergänzung.
+
+Rollen (abhängig/erklärend/Kontrolle/Kontext) liegen nur vor, wenn das LLM sie ableiten konnte; ohne LLM zählen alle Bedarfe als zentral. Die Zuordnung Datensatz ↔ Bedarf ist ein Textindiz auf Katalogtexten, keine Variablenprüfung. Ground Truth wird von der Produktivlogik nicht gelesen; `placements` und `needs` sind nur für eine spätere unabhängige Evaluation vorbereitet.
 
 ## 7. Sicherheit
 

@@ -212,9 +212,9 @@ NetworkX-Graph (ungerichtet):
 | Fall | `kind` | `mapping_steps` | Hinweise |
 |---|---|---|---|
 | Gemeinsamer Identifikator | `direct` | 0 | Warnt, wenn keine gemeinsame Form (anonymisiert/original) dokumentiert ist |
-| Mindestens ein Datensatz ohne Identifikator | `none` | `None` | „nicht dokumentiert“, nicht „nicht kombinierbar“; nennt Datensätze ohne ID |
+| Mindestens ein Datensatz ohne Identifikator | `none`, `combinability = not_assessable` (`LABEL_NOT_ASSESSABLE`) | `None` | „nicht beurteilbar“, nicht „nicht kombinierbar“; nennt Datensätze ohne ID |
 | Kürzester Pfad im reinen Mapping-Graph (alle kürzesten, höchstens 3 angezeigt) | `indirect` | Pfadlänge (1, 2, …) | Ab 2 Schritten Hinweis auf steigenden Informationsverlust (nicht quantifizierbar) |
-| Kein Pfad | `none` | `None` | Nennt IDs ohne Mapping-Eintrag („nicht dokumentiert, nicht: nicht vorhanden“) |
+| Kein Pfad | `none`, `combinability = none_derivable` (`LABEL_NONE`) | `None` | Nennt IDs ohne Mapping-Eintrag („nicht dokumentiert, nicht: nicht vorhanden“) |
 
 Verteilung aller 561 Datensatzpaare im Katalog (belegt per Lauf): 99 direkt, 99 über 1 Mapping-Schritt, 132 über 2 Schritte, 231 ohne dokumentierte Verknüpfung. Längere Ketten als 2 Schritte kommen im aktuellen Mapping nicht vor.
 
@@ -222,17 +222,23 @@ Verteilung aller 561 Datensatzpaare im Katalog (belegt per Lauf): 99 direkt, 99 
 
 ### 3.8 Empfehlung ([`backend/services/recommendation.py`](../backend/services/recommendation.py))
 
+Ziel: eine **begründete Hauptempfehlung** für eine gemeinsame Datengrundlage aus 1 bis 3 Datensätzen, wenige Alternativen und alle übrigen relevanten Datensätze als sichtbare Einzeldatensätze. **Relevanz** (Suchrang), **Eignung** (`metadata_checks`) und **Kombinierbarkeit** (`compatibility_engine`) bleiben getrennt; die Mapping-Struktur bestimmt weder Suchrang noch Auswahl.
+
 `recommend()`:
 
-1. `search` mit `top_datasets` → Karten.
-2. **Kombinationen** aus den gefundenen Datensätzen (Größe 2 bis `max_set_size`, Standard 2, höchstens 3):
-   - **Nicht unterscheidbare Zwillinge** werden nie kombiniert: `BAKIS-M/BAKIS-W`, `BISTA-DOM/BISTA-MOF`, `SIFCT/SITS` (aus Metadaten abgeleitet, `find_indistinguishable`).
-   - Mengen, die nicht zusammenhängen, entfallen.
-   - Mengen mit **zeitlichem `CONFLICT`** entfallen. Eingeschränkte (`LIMITED`) oder unbekannte (`UNKNOWN`) bleiben und erhalten Einschränkungen.
-   - Sortierung (Anzeigehilfe, kein Score): direkt vor indirekt, weniger Mapping-Schritte, ergänzend (verschiedene Kategorien oder unterschiedlich abgedeckte Informationen) vor gleichartig, besserer Zeitstatus, kleinere Menge, Summe der Suchränge, Kürzel.
-   - Eine größere Menge, die eine bereits gewählte kleinere nur ergänzt, wird nicht zusätzlich gezeigt. Höchstens `max_combinations` (Standard 6, 1 bis 10), benannt „Kombination A, B, …“.
-3. **Weitere Datensätze:** gefundene Datensätze, die in keiner Kombination stehen, mit Begründung (mit oder ohne dokumentierte Verknüpfung).
-4. **Hinweise (`caveats`) und Unbekanntes (`unknowns`):** feste Hinweise zu Entscheidung, Verknüpfung, „keine Verknüpfung heißt nicht unmöglich“, plus dynamische (Laufend-Annahme aktiv, Zwillinge, ausgeblendete Datensätze, „keine Kombination erkannt“).
+1. `search` mit `top_datasets` → Karten (Suchreihenfolge, wird nie verändert) und Informationsbedarfe (`needs`, je Bedarf `covered_by` als Textindiz, `priority` central/supplementary/unclassified).
+2. **Kandidaten:** Einzeldatensätze und Mengen aus 2 bis `max_set_size` (Standard 3, Bereich 2 bis 3) Datensätzen. Eine Menge ist nur zulässig, wenn
+   - jeder Datensatz einen Bedarf abdeckt, den die übrigen der Menge nicht abdecken (inhaltlicher Beitrag),
+   - **alle Paare** dokumentiert verknüpfbar sind (bei drei Datensätzen genügt ein Pfad über einen Zwischendatensatz nicht),
+   - keine **Zwillinge** (`BAKIS-M/BAKIS-W`, `BISTA-DOM/BISTA-MOF`, `SIFCT/SITS`, `find_indistinguishable`) gemeinsam vorkommen,
+   - der Zeitstatus der Menge kein `CONFLICT` ist. `LIMITED`/`UNKNOWN` bleiben und erhalten Einschränkungen.
+3. **Hauptempfehlung:** kleinster Schlüssel `(−zentrale Bedarfe, Zahl Datensätze, −ergänzende Bedarfe, Widersprüche, Einschränkungen, Suchränge, Kürzel)`. Das ist eine lexikographische Reihenfolge nach sichtbaren Kriterien (`MAIN_CRITERIA`, im API-Feld `selection_criteria`), kein gewichteter Gesamtscore. Verknüpfungsart, Mapping-Schritte, Zahl gemeinsamer Identifikatoren und Graphnähe kommen darin **nicht** vor `[D]`.
+4. **Alternativen:** höchstens 3 (`max_combinations − 1`), die alle Bedarfe der Hauptempfehlung abdecken und Mehrwert haben (zusätzlicher Bedarf oder dokumentiert andere Kategorie/Periodizität/anderer Zeitraum). Je Alternative `added_value` und `differences_to_main`.
+5. **Platzierung:** `placements` listet jeden Treffer als `main`, `alternative` oder `individual`. `further_datasets` enthält alle Treffer außerhalb der Hauptempfehlung mit `combinability` gegenüber der Hauptempfehlung (`direct`, `indirect`, `none_derivable`, `not_assessable`).
+6. **Fallback:** Lässt sich kein Bedarf zuordnen (z. B. Regelanalyse ohne `required_information`), ist die Hauptempfehlung der höchstplatzierte Treffer als Einzeldatensatz; eine Ergänzung wird nicht erfunden.
+7. **Hinweise (`caveats`) und Unbekanntes (`unknowns`):** feste Hinweise zu Entscheidung, Verknüpfung, „keine Verknüpfung heißt nicht unmöglich“ und zur Basis des Vorschlags (`HINT_BASIS`), plus dynamische (Laufend-Annahme aktiv, Zwillinge, ausgeblendete Datensätze, „keine Kombination mit dokumentierter Verknüpfung erkannt“).
+
+Grenzen: Rollen (abhängig/erklärend/Kontrolle/Kontext) kennt nur die LLM-Analyse; in der Regelanalyse zählen alle Bedarfe als zentral. Nur die ersten 6 Bedarfe werden Datensätzen zugeordnet. Die Zuordnung ist ein Textindiz auf Katalogtexten, keine Variablenprüfung.
 
 ### 3.9 API ([`backend/api/routes.py`](../backend/api/routes.py), [`backend/main.py`](../backend/main.py))
 
@@ -243,7 +249,7 @@ Verteilung aller 561 Datensatzpaare im Katalog (belegt per Lauf): 99 direkt, 99 
 | `POST /api/analyze` | Frage → Profil | Body `{question}` |
 | `POST /api/profile/refresh` | Rückfragen nach Nutzeränderung neu berechnen | Kein LLM-Aufruf |
 | `POST /api/search` | Nur Datensatzsuche | Vom Frontend aktuell nicht genutzt |
-| `POST /api/recommend` | Suche + Kombinationen + Empfehlung | Body `{profile, filters, options}` |
+| `POST /api/recommend` | Suche + Hauptempfehlung, Alternativen, Platzierungen, Einzeldatensätze | Body `{profile, filters, options}`; Antwortfelder `needs`, `main_recommendation`, `alternatives`, `placements`, `further_datasets` |
 
 Querschnitt:
 
@@ -268,8 +274,8 @@ stateDiagram-v2
     Datenbedarf --> Laden2: Datensätze finden
     Laden2 --> Datensaetze: Ergebnis erhalten
     Laden2 --> Datenbedarf: Fehler (Banner)
-    Datensaetze --> Kombinationen
-    Kombinationen --> Empfehlung
+    Datensaetze --> Verknuepfungen
+    Verknuepfungen --> Empfehlung
     Empfehlung --> Start: Neue Frage / Logo
     Datensaetze --> Datenbedarf: Anforderungen anpassen
     Datenbedarf --> Start: Andere Frage
@@ -407,7 +413,7 @@ Jede Angabe ist ein **Chip** mit Farbpunkt für die Herkunft („steht in der Fr
 
 ### Schritt 4: Suche und Empfehlung auslösen (`POST /api/recommend`)
 
-**Nutzer:** Klickt „Datensätze finden“. Ladeansicht „Ich durchsuche den Katalog und prüfe Verknüpfungen …“. Das Frontend sendet Profil, Filter und `{top_datasets: 8, max_combinations: 6, max_set_size: 2}`.
+**Nutzer:** Klickt „Datensätze finden“. Ladeansicht „Ich durchsuche den Katalog und prüfe Verknüpfungen …“. Das Frontend sendet Profil, Filter und `{top_datasets: 8, max_combinations: 6, max_set_size: 3}`.
 
 Vorab (Client): Endjahr < Startjahr → Abbruch mit Fehlerbanner, kein Request.
 
@@ -420,7 +426,7 @@ Server-Ablauf: Abschnitte 3.5, 3.7, 3.8.
 | Key gesetzt, aber Embeddings-API down | `keywords_only`, Hinweis „… nicht erreichbar …“. **60 s Backoff**, danach neuer Versuch |
 | Keine Suchbegriffe ableitbar | 0 Datensätze und Hinweis „Aus dem Anforderungsprofil konnten keine Suchbegriffe …“ |
 | Zeitraum liegt vor dem Katalog (z. B. 1950–1955) | 0 Datensätze; alle 34 stehen unter „ausgeblendet“ mit Grund (belegt). Mit abgeschaltetem Zeitfilter erscheinen 8 Datensätze (belegt), jeweils mit Zeitstatus `conflict` in der Karte |
-| Zeitraum in der Zukunft (2030–2035) | Nur Datensätze mit **unbekanntem Ende** bleiben übrig (belegt: BAKIS-M, iMIR, BAKIS-W), 19 werden ausgeblendet. Keine Kombination, weil unter diesen drei Treffern keine dokumentierte Verknüpfung besteht (`BAKIS-M`/`BAKIS-W` haben keine Identifikatoren und sind Zwillinge). Der Zeitstatus ist hier `unknown` |
+| Zeitraum in der Zukunft (2030–2035) | Nur Datensätze mit **unbekanntem Ende** bleiben übrig (belegt: BAKIS-M, iMIR, BAKIS-W), 19 werden ausgeblendet. Keine Mehrfach-Datengrundlage, weil unter diesen drei Treffern keine dokumentierte Verknüpfung besteht (`BAKIS-M`/`BAKIS-W` haben keine Identifikatoren und sind Zwillinge). Der Zeitstatus ist hier `unknown` |
 | Kategorie-Filter mit unbekanntem Wert | 0 Datensätze (kein Fehler) |
 | Laufend-Annahme an | Datensätze ohne Ende werden nicht ausgeblendet; Hinweis „Annahme aktiv …“ |
 | `top_datasets` > 15 oder `max_set_size` > 3 | HTTP 422 (nur per API möglich, das Frontend sendet feste Werte) |
@@ -432,20 +438,20 @@ Server-Ablauf: Abschnitte 3.5, 3.7, 3.8.
 
 **Nutzer:** Sieht pro Datensatz eine Karte: Rang, Name, Kürzel, Kategorie, „Stichwort-Treffer“/„Semantisch passend“, Zeitraum, Periodizität, Zugang, Begründung, Identifikatoren, Rollen-Hinweise, **Statuspillen** für Zeit/Frequenz/Einheit (`not_evaluated` wird ausgeblendet) und einen Aufklapper mit allen 6 Prüfungen, Registrierung, personenbezogenen Daten, Identifikator-Form, gefundenen Begriffen, Quelle und „Nicht dokumentiert / unbekannt“.
 
-Oben: Zusammenfassung (Zahl Datensätze/Kombinationen, Suchmodus, Zahl ausgeblendeter). Darunter ein Aufklapper mit den **durch Filter ausgeblendeten** Datensätzen samt Grund.
+Oben: Zusammenfassung (Zahl Datensätze, Zahl Alternativen, Suchmodus, Zahl ausgeblendeter). Darunter ein Aufklapper mit den **durch Filter ausgeblendeten** Datensätzen samt Grund.
 
 | Edge Case | Verhalten |
 |---|---|
-| 0 Treffer | „Keine passenden Datensätze gefunden“ mit Tipp (Informationen/Synonyme ergänzen, Filter lockern, Frage umformulieren); der Button „Kombinationen ansehen“ entfällt |
+| 0 Treffer | „Keine passenden Datensätze gefunden“ mit Tipp (Informationen/Synonyme ergänzen, Filter lockern, Frage umformulieren); der Button „Verknüpfungen ansehen“ entfällt |
 | Datensatz ohne `url` | Kein Quelllink. URLs mit anderen Protokollen als http/https werden nicht verlinkt |
 | `requiredRegistration` fehlt | Anzeige „Angabe fehlt“ (nicht „keine“) |
 | Identifikator ohne Form | „nicht dokumentiert“ |
 | Rang | Reine Suchreihenfolge. Es steht ausdrücklich dabei, dass es kein Qualitätsurteil und keinen Gesamtscore gibt |
 | Nicht-Zwillinge, aber ähnlich | Beide erscheinen getrennt; nur die drei Zwillingspaare werden nie kombiniert |
 
-### Schritt 6: Kombinationen ansehen (Ansicht 4)
+### Schritt 6: Verknüpfungen ansehen (Ansicht 4)
 
-**Nutzer:** Sieht je Kombination („Kombination A – direkte Verknüpfung“ usw.): Mitglieder mit „Deckt möglicherweise …“ und Rollen, einen **SVG-Graphen** (Datensatz- und Identifikatorknoten, Mapping-Kanten), drei Spalten „Warum diese Kombination“ / „Einschränkungen“ / „Noch unbekannt“, die Zeitstatus-Pille und einen Aufklapper mit Pfaden je Paar.
+**Nutzer:** Sieht je vorgeschlagener Datengrundlage (Hauptempfehlung und Alternativen mit mindestens zwei Datensätzen) die Verknüpfungspfade: Mitglieder, einen **SVG-Graphen** (Datensatz- und Identifikatorknoten, Mapping-Kanten), „Dokumentierte Verknüpfung“ je Paar, Einschränkungen und Unbekanntes. Besteht die Datengrundlage aus einem Datensatz, steht dort „Die vorgeschlagene Datengrundlage besteht aus einem Datensatz“.
 
 Belegte Beispiele aus dem Katalog:
 
@@ -459,31 +465,37 @@ Belegte Beispiele aus dem Katalog:
 
 | Edge Case | Verhalten |
 |---|---|
-| Keine Kombination | „Unter den gefundenen Datensätzen wurde keine Verknüpfung erkannt“ mit dem Satz, dass das **nicht** „nicht kombinierbar“ heißt |
+| Keine Verknüpfung nötig bzw. erkannt | „Keine Verknüpfung nötig bzw. erkannt“; Hinweis, dass fehlende Verknüpfung **nicht** „nicht kombinierbar“ heißt |
 | Gemeinsamer Identifikator, aber keine gemeinsame Form (anonymisiert vs. original) | Hinweis in den Einschränkungen: Verknüpfbarkeit anhand der Metadaten nicht beurteilbar |
 | Pfad mit ≥ 2 Mapping-Schritten | Einschränkung „Der Pfad benötigt n Mapping-Schritte; jeder Zwischenschritt kann Beobachtungen und Genauigkeit kosten (nicht quantifizierbar)“ |
 | Ende nicht dokumentiert | Unter „Noch unbekannt“: „X: Ende des Zeitraums im Katalog nicht dokumentiert.“ |
-| Datensatz ohne Identifikator | Kann **nie** Teil einer Kombination sein (keine Verknüpfung dokumentierbar). Er erscheint unter „Weitere relevante Datensätze“, mit dem Hinweis, dass eine Verknüpfung außerhalb der Metadaten möglich sein kann |
-| Zeitstatus `conflict` für die Menge | Die Kombination wird **nicht angezeigt** und nicht als Ausschluss begründet. Ihre Datensätze erscheinen ggf. unter „Weitere relevante Datensätze“ (dort mit dem Hinweis auf Auswahlgrenze oder zeitliche Einschränkung) |
+| Datensatz ohne Identifikator | Kann in keiner Mehrfach-Datengrundlage stehen (keine Verknüpfung dokumentierbar). Er bleibt als Einzeldatensatz mit `combinability = not_assessable` sichtbar, mit dem Hinweis, dass eine Verknüpfung außerhalb der Metadaten möglich sein kann |
+| Zeitstatus `conflict` für die Menge | Die Menge wird **nicht vorgeschlagen**. Ihre Datensätze erscheinen als Einzeldatensätze (mit dem Hinweis auf Auswahlgrenze oder zeitliche Einschränkung) |
 | Andere Beobachtungseinheiten | `limited`, mit Hinweis, dass eine gemeinsame Schlüsselebene oder Aggregation nötig ist |
 | Verschiedene Periodizität | `limited`, Aggregation auf die gröbere nötig; bei Ereignisstudien kann Information verloren gehen |
 | Geografie | Immer „im Katalog nicht dokumentiert“ |
 | Empirisches | Immer „Nicht geprüft: Match Rate, Join-Verlust …“ |
-| `max_set_size=3` (nur per API) | Dreiermengen werden nur gezeigt, wenn alle zusammenhängen. Reine Ergänzungen einer bereits gewählten Zweiermenge entfallen |
+| Dreiermenge | Nur, wenn jeder Datensatz einen eigenen Bedarf abdeckt und alle drei Paare dokumentiert verknüpfbar sind. Fehlt ein gemeinsamer Identifikator, steht dabei, dass eine gemeinsame Beobachtungsebene nicht belegt ist |
 
 ### Schritt 7: Empfehlung (Ansicht 5)
 
-**Nutzer:** Sieht „Unsere Empfehlung“: ganz oben den Entscheidungshinweis („Die Entscheidung triffst du …“), pro Kombination die ersten 3 Gründe und die ersten 2 Einschränkungen und den Satz „Nicht geprüft: tatsächliche Beobachtungsüberschneidung und Match Rate“. Darunter „Weitere relevante Datensätze“ (thematisch passend, ohne dokumentierte Verknüpfung, ausdrücklich **nicht ausgeschlossen**) und ein Aufklapper „Wichtige Hinweise und offene Informationen“.
+**Nutzer:** Sieht „Unsere Empfehlung“: oben den Entscheidungshinweis („Die Entscheidung triffst du …“), dann
+- **A · Empfohlene Datengrundlage** (Hauptempfehlung): Datensätze mit ihrem Beitrag, abgedeckte und nicht abgedeckte Informationsbedarfe, sichtbare Auswahlkriterien, Gründe, dokumentierte Verknüpfung, Einschränkungen und Unbekanntes;
+- **B · Alternative Datenkonstellationen** (höchstens 3) mit fachlichem Mehrwert und Unterschieden zur Hauptempfehlung;
+- **C · Weitere relevante Einzeldatensätze** mit Kombinierbarkeit gegenüber der Hauptempfehlung (z. B. „Direkt verknüpfbar … gegenüber VJKRE“, „nicht abschließend beurteilbar“); sie bleiben unabhängig von A und B sichtbar;
+- einen Aufklapper „Wichtige Hinweise und offene Informationen“.
 
 | Edge Case | Verhalten |
 |---|---|
-| Keine Kombination | „Keine Kombination mit dokumentierter Verknüpfung“. Einzelne Datensätze weiter prüfen oder Anforderungen anpassen |
+| Kein Bedarf zuordenbar | Hauptempfehlung ist der höchstplatzierte Einzeldatensatz, Begründung nennt, dass keine Ergänzung ableitbar ist |
+| Bedarf von keinem Datensatz abgedeckt (z. B. Hochwasserrisiken) | Steht unter „Nicht abgedeckt“ bzw. in den Einschränkungen; der Katalog hat keine passenden Daten |
+| Keine Mehrfach-Datengrundlage mit dokumentierter Verknüpfung | Hinweis „keine Kombination mit dokumentierter Verknüpfungsmöglichkeit erkannt“ (heißt nicht „unmöglich“); Einzeldatensätze bleiben sichtbar |
 | Zwillinge im Ergebnis | Hinweis: „X und Y sind anhand der Katalog-Metadaten nicht unterscheidbar … Sie werden nicht miteinander kombiniert“ |
 | Datensätze ausgeblendet | Hinweis mit Anzahl |
 | Offene Rückfragen aus dem Profil, die weiter unbekannt sind | Erscheinen unter „Offene Informationen“ |
 | Feste Unbekannte | Variablen/Füllgrad/Population, Raumabdeckung, empirische Qualität (immer) |
 
-Die Empfehlung enthält **keine Rangliste „beste Kombination“**. Die Reihenfolge der Kombinationen ist eine Anzeigehilfe (Abschnitt 3.8).
+Die Hauptempfehlung ist ein begründeter Vorschlag, **keine objektiv beste Lösung** und kein Gesamtscore (Abschnitt 3.8).
 
 ### Schritt 8: Weiter oder neu
 
@@ -549,7 +561,7 @@ curl -s http://127.0.0.1:8000/api/health                    # Lebenszeichen
 | Neue Prüfung oder Statusregel | `backend/services/metadata_checks.py` + Wortlaut-Tests |
 | Suchgewichtung, Fusion | `backend/services/dataset_search.py` (Konstanten `RRF_K`, `SEMANTIC_TOP`, `KEYWORD_TOP`, `COVER_*`) |
 | Verknüpfungslogik | `backend/services/compatibility_engine.py` |
-| Auswahl/Anzeige der Kombinationen | `backend/services/recommendation.py` (Sortierschlüssel `key`) |
+| Auswahl der Hauptempfehlung und Alternativen | `backend/services/recommendation.py` (`_Cand.key`, `MAIN_CRITERIA`, `ALT_CRITERIA`) |
 | Fachbegriffe (de → en) | `backend/core/lexicon.py` (nicht auf Testergebnisse nachjustieren) |
 | Neue Ansicht/Text | `frontend/js/views.js`, Bausteine in `frontend/js/ui.js` |
 | Neues Feld im Profil | `backend/models/requirements.py` und `llm_schema.py`, `research_analyzer.py`, `views.js` |

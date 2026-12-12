@@ -1,6 +1,6 @@
 # Data-Matchmaking
 
-Seminarprojekt Frankfurt UAS, Gruppe 6. Die Anwendung führt Forschende in Economics und Finance von einer **Forschungsfrage** zu **geeigneten Datensätzen** des Bundesbank-Forschungsdatenkatalogs und zu **dokumentiert kombinierbaren Datensatzkombinationen**.
+Seminarprojekt Frankfurt UAS, Gruppe 6. Die Anwendung führt Forschende in Economics und Finance von einer **Forschungsfrage** zu **geeigneten Datensätzen** des Bundesbank-Forschungsdatenkatalogs und zu einer **begründeten Hauptempfehlung für eine gemeinsame Datengrundlage** (1 bis 3 Datensätze, dokumentiert verknüpfbar) mit wenigen Alternativen und sichtbaren Einzeldatensätzen.
 
 Das System ist eine **Entscheidungsunterstützung auf Basis von Katalog-Metadaten**. Es gibt keinen Gesamtscore und keine „beste Kombination“; die Auswahl der Datengrundlage trifft der Forschende.
 
@@ -9,7 +9,7 @@ Das System ist eine **Entscheidungsunterstützung auf Basis von Katalog-Metadate
 1. **Frage**: „Was möchtest du erforschen?“ – Forschungsfrage in natürlicher Sprache.
 2. **Datenbedarf**: Ein Anforderungsprofil (Gegenstand, Informationen, Einheiten, Analyseebene, Zeitraum, Frequenz, Raum, Verknüpfungsbedarf). Jede Angabe zeigt ihre Herkunft (steht in der Frage / abgeleitet / von dir) und ihre Sicherheit. Fehlendes wird als gezielte Rückfrage (höchstens vier) angeboten. Alles ist editierbar.
 3. **Datensätze**: Hybride Suche (BM25 + Embeddings) mit Begründung, Zeitraum, Identifikatoren, Zugang und Prüfstatus je Datensatz.
-4. **Kombinationen**: Direkte und indirekte Verknüpfungspfade (inklusive mehrstufiger Ketten) mit Graphdarstellung, zeitlichen und strukturellen Einschränkungen.
+4. **Verknüpfungen**: Direkte und indirekte Verknüpfungspfade (inklusive mehrstufiger Ketten) der vorgeschlagenen Datengrundlagen mit Graphdarstellung, zeitlichen und strukturellen Einschränkungen.
 5. **Empfehlung**: Überschaubare Vorschläge mit Begründung, Einschränkungen und offenen Informationen; weitere relevante Datensätze ohne dokumentierte Verknüpfung bleiben sichtbar (nicht ausgeschlossen).
 
 Änderungen im Datenbedarf lassen sich jederzeit vornehmen; die Suche wird dann erneut ausgeführt.
@@ -65,7 +65,7 @@ backend/
     dataset_search.py      BM25 + Embeddings, Fusion (RRF), strukturierte Filter, Begründungen
     metadata_checks.py     Zeit, Frequenz, Einheit, Raum: deterministische Prüfungen
     compatibility_engine.py  NetworkX-Graph, direkte/indirekte Pfade, Join-Plan
-    recommendation.py      Kombinationen und Empfehlung zusammenführen
+    recommendation.py      Hauptempfehlung, Alternativen und Einzeldatensätze (Relevanz, Eignung, Kombinierbarkeit getrennt)
   container.py, config.py  Verdrahtung und Konfiguration
   core/                  Katalog-Loader, BM25, Lexikon, regelbasierte Analyse (Fallback ohne OpenAI)
 tests/                  pytest
