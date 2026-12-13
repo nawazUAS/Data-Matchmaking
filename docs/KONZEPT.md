@@ -4,7 +4,7 @@ Stand: 10.12.2026 · Seminarprojekt Frankfurt UAS, Gruppe 6
 
 Dieses Dokument beschreibt Architektur, Bewertungslogik, Evaluation und die Herkunft der Entwurfsentscheidungen. Es unterscheidet durchgängig zwischen
 
-- **Expertenaussage** (aus der Gesprächsdokumentation `context/Gesprächs- und Interviewdokumentation.md`, Kennzeichnung `[A]`/`[Z]`),
+- **Expertenaussage** (aus der Gesprächsdokumentation `context/Gesprächs-_und_Interviewdokumentation.md`, Kennzeichnung `[A]`/`[Z]`),
 - **eigener Ableitung** (`[D]`: Entscheidung der Projektgruppe bzw. des Entwicklers, von niemandem so gesagt),
 - **Annahme** (im Prototyp ausdrücklich getroffen und in der Ausgabe als solche ausgewiesen).
 
@@ -14,7 +14,7 @@ Aus einer Forschungsfrage werden Datenanforderungen abgeleitet, passende Datens�
 
 **Bewusst nicht Teil des MVP:** Joins auf Rohdaten, Match Rates, Embeddings oder LLM-Aufrufe, Datenbank, Cloud, Bewertung einzelner Variablen, ein Gesamtscore, eine „beste Kombination“.
 
-Stack: Python ≥ 3.11, Streamlit, JSON, BM25 (eigene Implementierung) und regelbasierte Logik. Alles läuft lokal an `127.0.0.1`.
+Stack der Vorversion (Stand dieses Dokuments): Python ≥ 3.11, JSON, BM25 (eigene Implementierung) und regelbasierte Logik. Die Oberfläche wurde inzwischen durch FastAPI + Vanilla-JS ersetzt, die Pipeline um OpenAI, Embeddings und NetworkX erweitert; siehe [`ARCHITEKTUR.md`](ARCHITEKTUR.md). Alles läuft lokal an `127.0.0.1`.
 
 ## 2. Architektur
 
@@ -107,7 +107,7 @@ Die dritte Aussage ist **nicht** „nicht kombinierbar“. Sechs Datensätze (BA
 
 ### 3.7 Funktion 4: Empfehlung
 
-`recommend()` liefert Einzeltreffer mit Statusmatrix, Kombinationen, Einschränkungen (u. a. aktive Annahmen, K.-o.-Datensätze, Filterausschlüsse, nicht unterscheidbare Varianten wie BISTA-DOM/BISTA-MOF, BAKIS-M/BAKIS-W) und fehlende Informationen. „Nicht unterscheidbar“ wird aus dem Katalog abgeleitet (gleiche Periodizität, Kategorie, Identifikatoren, Zeitraum, Teilbestände identisch oder Teilmenge), nicht hart codiert.
+`recommend()` liefert Einzeltreffer mit Statusmatrix, eine Hauptempfehlung (1 bis 3 Datensätze), wenige Alternativen, Einschränkungen (u. a. aktive Annahmen, K.-o.-Datensätze, Filterausschlüsse, nicht unterscheidbare Varianten wie BISTA-DOM/BISTA-MOF, BAKIS-M/BAKIS-W) und fehlende Informationen. „Nicht unterscheidbar“ wird aus dem Katalog abgeleitet (gleiche Periodizität, Kategorie, Identifikatoren, Zeitraum, Teilbestände identisch oder Teilmenge), nicht hart codiert.
 
 ## 4. Herkunft der Entwurfsentscheidungen
 
@@ -125,6 +125,9 @@ Die dritte Aussage ist **nicht** „nicht kombinierbar“. Sechs Datensätze (BA
 | Beobachtungseinheit aus `category` | eigene Heuristik `[D]` |
 | Aggregation feiner → gröber gilt als erfüllt | Annahme (INT-001: „meist lösbar“), in der Ausgabe ausgewiesen |
 | Drei Ebenen der Kombinationsprüfung, Verknüpfungsplan | eigene Ableitung `[D]` |
+| Hauptempfehlung aus 1 bis 3 Datensätzen, nur mit eigenem Bedarfsbeitrag je Datensatz und dokumentierter Verknüpfung aller Paare | eigene Ableitung `[D]` (Hauptvariable als K.-o. INT-001, Substitute/Ergänzung INT-002) |
+| Mapping bestimmt nie Rang oder Auswahl, nur Zulässigkeit und Beschreibung (direkt besser als indirekt gilt für die Verknüpfungsqualität, GES-002) | eigene Ableitung `[D]`; kein Gesamtscore: Expertenaussage GES-005 |
+| Alternativen (höchstens 3) nur mit nachvollziehbarem Mehrwert; Einzeldatensätze unabhängig sichtbar | eigene Ableitung `[D]`; überschaubare Zahl INT-001, Zusatzvorschläge INT-002 |
 | BM25 mit Lexikon statt Embeddings | Projektentscheidung `[D]` |
 
 Aussagen mit `[D]` oder `[U]` in der Gesprächsdokumentation werden nicht als Expertenaussage wiedergegeben.
@@ -175,4 +178,4 @@ MRR 0,60; Median-Rang des ersten Soll-Treffers 2. Variante „Vorhaben + Frage�
 
 ## 7. Qualitätssicherung
 
-`pytest` (81 Tests): Katalogverarbeitung und Pflichtfelder, Mapping beidseitig (BAID nur über RIAD), „Ende nicht dokumentiert“ und Laufend-Annahme nur mit Flag, Wortlaut „keine dokumentierte Verknüpfungsmöglichkeit“, direkte und indirekte Pfade, BM25-Reproduzierbarkeit, Datensätze ohne Treffer, Metriken auf Mini-Beispielen, Neutralität offener Varianten, GT_007 nicht wertbar, Leakage (Importe, Eingabefelder, unveränderte Ground-Truth-Datei) und ein UI-Durchlauf mit Streamlit `AppTest`.
+`pytest` (81 Tests): Katalogverarbeitung und Pflichtfelder, Mapping beidseitig (BAID nur über RIAD), „Ende nicht dokumentiert“ und Laufend-Annahme nur mit Flag, Wortlaut „keine dokumentierte Verknüpfungsmöglichkeit“, direkte und indirekte Pfade, BM25-Reproduzierbarkeit, Datensätze ohne Treffer, Metriken auf Mini-Beispielen, Neutralität offener Varianten, GT_007 nicht wertbar, Leakage (Importe, Eingabefelder, unveränderte Ground-Truth-Datei) (der frühere UI-Durchlauf mit Streamlit `AppTest` entfiel mit dem Wechsel auf FastAPI; die neuen Backend-/API-Tests sind in `ARCHITEKTUR.md` und `tests/test_backend_*.py` beschrieben).

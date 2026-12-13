@@ -12,12 +12,11 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from matchmaking.catalog import load_catalog  # noqa: E402
-from matchmaking.search import Searcher  # noqa: E402
+from backend.core.catalog import load_catalog  # noqa: E402
+from backend.core.search import Searcher  # noqa: E402
 
 DATASETS = ROOT / "data" / "datasets.json"
 MAPPING = ROOT / "data" / "mapping.json"
-GROUND_TRUTH = ROOT / "data" / "Ground_Truth.xlsx"
 
 
 @pytest.fixture(scope="session")

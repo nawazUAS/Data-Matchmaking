@@ -1,13 +1,16 @@
 # Project Coding Rules (Non-Obvious Only)
 
-- Befehle nur über das venv (Python ≥ 3.11): `.venv/bin/python -m pytest tests -q`, `.venv/bin/python -m evaluation.run_evaluation`, `.venv/bin/streamlit run app.py`. Systempython 3.9 reicht nicht.
-- Nach jeder Änderung an `matchmaking/`, `app.py` oder `evaluation/` die Tests ausführen. `tests/test_evaluation_and_leakage.py` bricht, wenn `matchmaking`/`app.py` etwas aus `evaluation` importieren oder Ground-Truth-Dateien referenzieren (Docstrings ausgenommen).
-- Katalog-Join immer über `abbreviation` ↔ `Dataset_ID`, case-sensitiv und mit Leerzeichen (`SHS-Base plus`).
-- `mapping.json` ist ungerichtet (`IdentifierGraph` legt beide Richtungen an). Identifikatoren nie erfinden: `SYSNR`, `ISIN`, `PATSTAT_CD` nur im Katalog; `BVD_CD`, `DE_BAKISN_CD`, `EUTL_ID`, `SCHUFA_ID` nur im Mapping.
-- Fehlendes `end_year` heißt „Ende nicht dokumentiert“ (`TimeSpan.end_status`), nicht „laufend“. Laufend nur über `Requirements.assume_open_end_ongoing`.
-- Statuskonstanten und Linktexte aus `matchmaking/models.py` verwenden, nie eigene Strings: `LINK_KEINE` darf nie als „nicht kombinierbar“ formuliert werden; Tests prüfen den Wortlaut.
-- Streamlit 1.68: `width="stretch"` statt `use_container_width`. UI-Tests laufen über `streamlit.testing.v1.AppTest` (Widget-Keys `von_{analyse_id}` usw. in `app.py`).
-- Testdaten für BM25: Katalogtexte sind englisch, Testbegriffe englisch wählen (`credit`, `bank`), nicht `kredit`.
-- Evaluation: Soll nur `Bestätigt (Katalog)`; `EXT-`/`PAPER-` nie Treffer; offene Varianten neutral (aus Ranking entfernen). Lexikon nicht auf die Ground Truth nachjustieren. `evaluation/results/` ist generiert, nach Logikänderungen neu erzeugen.
-- `Ground_Truth.xlsx` nie schreiben. Für Änderungen nur `office_read`/`office_edit`, strikt seriell; Sheet `gt_datsets` (Tippfehler) nicht umbenennen, `gt_used_dataset`-Formeln nutzen `$B$2:$B$55`.
+- Befehle nur über das venv (Python ≥ 3.11): `.venv/bin/python -m pytest tests -q`, `.venv/bin/python -m backend`. Systempython 3.9 reicht nicht. Nach jeder Änderung an `backend/` oder `frontend/` die Tests ausführen.
+- Datensatz-Schlüssel ist `abbreviation`, case-sensitiv und mit Leerzeichen (`SHS-Base plus`).
+- Identifikatoren nie erfinden: `SYSNR`, `ISIN`, `PATSTAT_CD` nur im Katalog; `BVD_CD`, `DE_BAKISN_CD`, `EUTL_ID`, `SCHUFA_ID` nur im Mapping. `mapping.json` ist ungerichtet (`IdentifierGraph` legt beide Richtungen an).
+- Fehlendes `end_year` = „Ende nicht dokumentiert“ (`TimeSpan.end_status`), nicht „laufend“. Laufend nur über `Requirements.assume_open_end_ongoing`.
+- Status nur aus `backend/models/results.py` (`Status`), Linktexte aus `LABEL_*` in `backend/services/compatibility_engine.py`, nie eigene Strings: „keine Verknüpfung erkannt“ nie als „nicht kombinierbar“ formulieren; Tests prüfen den Wortlaut.
+- Frontend: CSP erlaubt nur eigene Dateien (kein Inline-JS/CSS, kein CDN). UI-Texte nur per `h()`/Textknoten, nie `innerHTML`.
+- Neue Profilfelder in `backend/models/requirements.py` und im OpenAI-Schema-Spiegel `backend/models/llm_schema.py` pflegen (strict mode: keine Defaults/Constraints).
+- `backend/core/recommendation.py` (Fallback) ≠ `backend/services/recommendation.py` (aktiv). `backend/core/` importiert nie aus `services|api`.
+- OpenAI in Tests nie echt aufrufen: `FakeBackend`, `FakeEmbedder`, `build_services(use_openai=False)`. Suchbegriffe in Tests englisch (`credit`, `bank`, nicht `kredit`).
+- Nutzerwahl steuert das Backend: `AnalyzeRequest.method` (`llm`|`rules`; `rules` ruft nie OpenAI auf) und `RecommendOptions.search_method` (`bm25`|`embedding`|`hybrid`). `embedding` ohne Key/bei Fehler wechselt nie still auf BM25, sondern liefert leere Treffer mit Hinweis. `search_mode` kennt `semantic_only`.
+- `POST /api/analyze/stream` liefert NDJSON (`preview`/`final`/`error`). Nur `final` gilt als Profil; `preview` (`preview_from_snapshot`) zeigt nur abgeschlossene Einträge. Frontend: `analyzeStream` in `frontend/js/api.js`.
+- Rückfragen nur zu `required_information`, `time_period`, `geographic_scope` (`QUESTION_PRIORITY`, max. `MAX_OPEN_QUESTIONS`). Weitere Profilfelder (`observation_units`, `frequency`, …) bleiben im Modell, sind aber nicht im Formular.
+- Logos liegen in `images/` und werden unter `/images` ausgeliefert (Bundesbank-Logo ist WebP trotz `.svg` im Namen). Tooltips sind reines CSS (`.help[data-tip]`).
 - `write_file` benötigt immer den Parameter `path`.

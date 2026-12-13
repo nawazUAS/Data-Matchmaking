@@ -3,42 +3,38 @@
 This file provides guidance to agents when working with code in this repository.
 
 ## Projekt und Befehle
-- Seminarprojekt (Frankfurt UAS, Gruppe 6): Data-Matchmaking-MVP (Python, Streamlit, eigenes BM25, regelbasiert, keine LLM-API/DB/Cloud). Sprache: Doku/UI/Kommentare Deutsch, Code-Bezeichner Englisch. Spalten, Statuswerte und Texte der Daten nicht übersetzen.
-- Python ≥ 3.11 nötig (Systempython ist 3.9). Es gibt ein venv `.venv/` (nicht committen). Alle Befehle mit `.venv/bin/python`:
-  - Tests: `.venv/bin/python -m pytest tests -q`; einzeln: `... pytest tests/test_combination.py::test_name -q`
-  - Evaluation: `.venv/bin/python -m evaluation.run_evaluation` (schreibt `evaluation/results/`)
-  - UI: `.venv/bin/streamlit run app.py` (nur `127.0.0.1`, siehe `.streamlit/config.toml`)
-  - Kein Linter konfiguriert. Abhängigkeiten sind gepinnt (`requirements*.txt`); vor Änderungen Pflege/Schwachstellen prüfen (`security.md`). `openpyxl` und `rank-bm25` sind wegen fehlender Pflege bewusst nicht im Einsatz (eigener `evaluation/xlsx_reader.py`, eigenes `BM25` in `matchmaking/search.py`).
-- Dokumentation: `README.md`, `docs/KONZEPT.md` (Herkunft jeder Entscheidung: Expertenaussage vs. eigene Ableitung `[D]`).
+- Seminarprojekt (Frankfurt UAS, Gruppe 6): Data-Matchmaking-Prototyp (FastAPI, Vanilla-JS-Frontend, NetworkX, OpenAI optional, eigenes BM25; keine DB/Cloud/Neo4j). Ohne `OPENAI_API_KEY` läuft ein definierter Fallback (Regelanalyse + nur BM25). Doku/UI/Kommentare Deutsch, Code-Bezeichner Englisch. Spalten, Statuswerte und Texte der Daten nicht übersetzen.
+- Python ≥ 3.11 nötig (Systempython ist 3.9) → immer `.venv/bin/python` (venv nicht committen):
+  - Tests: `.venv/bin/python -m pytest tests -q`; einzeln: `.venv/bin/python -m pytest tests/test_backend_search.py::test_name -q`
+  - App: `.venv/bin/python -m backend` (fest `127.0.0.1`, Port über `PORT`, Default 8000); FastAPI liefert `frontend/` mit aus. Key in `.env` (siehe `.env.example`), nie committen.
+  - Kein Linter/Formatter/Build konfiguriert. Abhängigkeiten gepinnt (`requirements*.txt`, `requirements.lock.txt`); neue Pakete nur nach Prüfung von Pflege/Schwachstellen (`security.md`). `rank-bm25` bewusst nicht im Einsatz (eigenes `BM25` in `backend/core/search.py`).
+- Dokumentation: `docs/KI_ANWENDUNGSVERSTAENDNIS.md` zuerst lesen (Komponenten, Nutzerverlauf, Edge Cases); `docs/ARCHITEKTUR.md`; `docs/KONZEPT.md` (Herkunft jeder Entscheidung: Expertenaussage vs. Ableitung `[D]`; nennt teils alte Pfade `matchmaking/`, Streamlit).
 
-## Architektur-Regeln (Tests erzwingen sie)
-- `matchmaking/` (Kernlogik) und `app.py` dürfen weder `evaluation` importieren noch die Ground Truth lesen (Leakage-Schutz). `evaluation` importiert `matchmaking`, nie umgekehrt.
-- `load_case_inputs` (nur Eingabespalten) und `load_references` (nur Referenz) strikt getrennt halten. `Verwendung`, `Prüfhinweis`, `gt_used_dataset`, `Paper`, `Wer prüft` nie als Systemeingabe verwenden.
-- Das Lexikon (`matchmaking/lexicon.py`) wurde nach Kenntnis der Ground Truth geschrieben und darf nicht auf deren Ergebnisse nachjustiert werden. Evaluationsergebnisse nie als „blinder Test“ darstellen.
-- Kein Gesamtscore, keine „beste Kombination“. Rang = nur BM25-Suchreihenfolge bzw. Anzeigehilfe.
+## Code-Stil
+- Jedes Modul: deutscher Docstring, dann `from __future__ import annotations`; Typen im Stil `list[dict]`, `X | None`.
+- Zwei Modellwelten: `@dataclass` in `backend/core/models.py` (nur Regelanalyse-Fallback), Pydantic in `backend/models/` (API und LLM-Schema). Zwei Dateien heißen `recommendation.py` (`backend/core/` = Fallback, `backend/services/` = aktiv); `backend/core/` importiert nie aus `backend/services|api`.
+- Katalogfehler: `CatalogError` (`backend/core/catalog.py`) mit deutscher Meldung, Ursache per `from exc`; ungültige Daten nie still verwerfen.
+- Frontend: ES-Module ohne Build; strikte CSP (`backend/main.py`) verbietet Inline-JS/CSS und externe Ressourcen. DOM nur über `frontend/js/dom.js` (`h`/`s`, Textknoten), nie `innerHTML` (ein Test prüft das).
+- Tests: OpenAI nie echt aufrufen, kein Netzwerk (`build_services(..., use_openai=False)`, `FakeEmbedder`, `FakeBackend`). `tests/conftest.py`: `catalog`/`searcher` (session-scope, echte Daten, nur lesend), `make_catalog(datasets, edges)`, `raw_dataset(abbr, **overrides)` – Mini-Kataloge statt `data/*.json` ändern. `sys.path`-Setup dort, Importe danach mit `# noqa: E402`. Katalogtexte sind englisch → Suchbegriffe englisch (`credit`, `bank`).
 
-## Fachliche Sprachregeln
-- Fehlendes `end_year` = „Ende nicht dokumentiert“, **nicht** „laufend“. Laufend-Annahme nur über `Requirements.assume_open_end_ongoing` (abschaltbar, wird als Annahme ausgewiesen).
-- `UNBEKANNT` (Katalog gibt keine Auskunft) ≠ `NICHT_BEWERTET` (keine Anforderung) ≠ `NICHT_ERFUELLT`.
-- `LINK_KEINE` heißt „keine dokumentierte Verknüpfungsmöglichkeit anhand der vorhandenen Metadaten erkannt“, nie „nicht kombinierbar“. Fehlende IDs bedeuten „nicht dokumentiert“, nicht „nicht vorhanden“.
-- Empirische Qualität (Match Rate, Join-Verlust, Overlap) ist immer „nicht geprüft“. Nichts erfinden oder schätzen.
+## Architektur-Regeln
+- Kein Gesamtscore, keine „beste Kombination“. Rang = nur Suchreihenfolge; RRF-Fusionswert wird nie ausgegeben.
+- LLM nur für die Interpretation der Forschungsfrage (`backend/models/llm_schema.py` hat bewusst keine Felder für Datensätze/Identifikatoren/Mappings; strict mode: keine Defaults/Constraints, neue Profilfelder in `backend/models/requirements.py` und im Schema-Spiegel pflegen). Pfade, Suche, Prüfungen deterministisch in Python.
+- API-Key nur über `backend/config.py`; nie in Antworten/Logs/Frontend, API-Fehlerdetails nicht an Nutzer durchreichen.
+- Nutzerwahl im UI steuert das Backend: Ableitung `AnalyzeRequest.method` (`llm`|`rules`, Streaming über `POST /api/analyze/stream`, NDJSON `preview`/`final`/`error`, nur `final` gilt als Profil) und Suchverfahren `RecommendOptions.search_method` (`bm25`|`embedding`|`hybrid`; ausdrücklich gewähltes `embedding` ohne Key liefert Hinweis statt stillem BM25-Fallback, `search_mode` = `semantic_only`). Logos aus `images/` unter `/images` (Bundesbank-Logo ist WebP). Formularfelder: Gegenstand, Informationen, Zeitraum, Raum; Rückfragen nur dazu (`QUESTION_PRIORITY`).
+- Trefferqualität nie als geprüft darstellen (System nicht evaluiert).
+
+## Fachliche Sprachregeln (Tests prüfen den Wortlaut)
+- Fehlendes `end_year` = „Ende nicht dokumentiert“ (`TimeSpan.end_status`), **nicht** „laufend“. Laufend nur über `Requirements.assume_open_end_ongoing` bzw. `SearchFilters.assume_open_end_ongoing` (abschaltbar, als Annahme ausgewiesen).
+- Status nur aus `backend/models/results.py` (`Status`), Linktexte aus `LABEL_*` in `backend/services/compatibility_engine.py`; keine eigenen Strings. `UNKNOWN` (Katalog schweigt) ≠ `NOT_EVALUATED` (keine Anforderung) ≠ `CONFLICT`; abweichende Einheit/Periodizität = `LIMITED`.
+- `LinkInfo.kind == "none"` = „keine dokumentierte Verknüpfungsmöglichkeit anhand der Metadaten erkannt“, nie „nicht kombinierbar“. Fehlende IDs = „nicht dokumentiert“.
+- Match Rate, Join-Verlust, Overlap: immer „nicht geprüft“; nichts erfinden/schätzen. Inhaltliche Eignung ≠ Kombinierbarkeit.
 
 ## Daten
-- `data/datasets.json` (34 Einträge): Schlüssel `abbreviation` (= `Dataset_ID` in `Ground_Truth.xlsx`, case-sensitiv, mit Leerzeichen, z. B. `SHS-Base plus`).
-- Optionale Felder, unregelmäßig: `end_year` (fehlt bei 15), `start_month`/`start_quartal` (alternativ), `end_month`, `url`, `parts`, `requiredRegistration` (fehlt/`null`), `requiredDocuments`, `extra*`.
-- `data/mapping.json` (44 Paare): ungerichtete Identifikator-Paare, keine Datensatznamen; beide Richtungen aufnehmen. `["RIAD","BAID"]` ist die einzige Verbindung für `BAID`. Eine Kante belegt nur, dass eine Mapping-Tabelle existiert.
-  - Nur im Katalog: `SYSNR`, `ISIN`, `PATSTAT_CD`. Nur im Mapping: `BVD_CD`, `DE_BAKISN_CD`, `EUTL_ID`, `SCHUFA_ID`. Sechs Datensätze ohne Identifikator: `BAKIS-M`, `BAKIS-W`, `PHF`, `FLS`, `BOP-HH`, `RWI-GEO-RED`.
-- Inhaltliche Eignung ≠ Kombinierbarkeit.
+- `data/datasets.json` (34 Einträge): Schlüssel `abbreviation`, case-sensitiv, mit Leerzeichen (`SHS-Base plus`). Optionale, unregelmäßige Felder: `end_year` (fehlt bei 15), `start_month`/`start_quartal` (alternativ), `end_month`, `url`, `parts`, `requiredRegistration` (fehlt/`null`), `requiredDocuments`, `extra*`.
+- `data/mapping.json` (44 Paare): Identifikator-Paare ohne Datensatznamen, ungerichtet (`IdentifierGraph` legt beide Richtungen an). Eine Kante belegt nur, dass eine Mapping-Tabelle existiert. `["RIAD","BAID"]` ist die einzige Verbindung für `BAID`.
+- Identifikatoren nie erfinden: nur im Katalog `SYSNR`, `ISIN`, `PATSTAT_CD`; nur im Mapping `BVD_CD`, `DE_BAKISN_CD`, `EUTL_ID`, `SCHUFA_ID`. Ohne Identifikator: `BAKIS-M`, `BAKIS-W`, `PHF`, `FLS`, `BOP-HH`, `RWI-GEO-RED`.
 
-## Ground_Truth.xlsx (nie verändern)
-- Änderungen nur mit `office_read`/`office_edit`, Aufrufe strikt seriell (Backup automatisch). Der Evaluationscode liest sie rein lesend per stdlib.
-- Sheets: `gt_cases` (22 Fälle), `gt_datsets` (Tippfehler im Namen, nicht umbenennen), `gt_evidence`, `gt_used_dataset` (Formeln `gt_datsets!$B$2:$B$55`), `gt_all_for_prompt`.
-- Soll-Treffer nur `Zuordnungsstatus == "Bestätigt (Katalog)"` (42 Zeilen, 21 wertbare Fälle; GT_007 nicht wertbar, 15 Fälle mit ≥ 2 Soll-Datensätzen). `EXT-`/`PAPER-` nie Treffer. Offene Varianten (`PAPER-BISTA` = `BISTA-DOM` oder `BISTA-MOF`) sind neutral und werden aus dem Ranking entfernt.
-- `Wer prüft` = Verantwortliche je `GT_ID`. Fremde Prüfhinweise nicht überschreiben.
-
-## Kontextdokumente
-- `context/Gesprächs- und Interviewdokumentation.md` ist die zentrale Wissensbasis. Tags: `[A]` Paraphrase, `[Z]` Zitat, `[G]` Gruppe, `[D]` Ableitung, `[U]` unsicher. `[D]`/`[U]` nie als Aussage des Gesprächspartners wiedergeben.
-- Neue Gespräche gemäß Anhang C. Einzelgespräche (Kapitel 3) nicht umschreiben. Transkripte enthalten Erkennungsfehler („Vista DOM“ = BISTA-DOM). Ignorieren: `~$*`-Lockfiles, `.DS_Store`.
-
-## Datenschutz
-- Gesprächsinhalte und Ground Truth betreffen Bundesbank-Interna: keine Weitergabe außerhalb des Projekts. Secrets nie ins Repo.
+## Kontext und Datenschutz
+- `context/Gesprächs-_und_Interviewdokumentation.md` ist die zentrale Wissensbasis. Tags: `[A]` Paraphrase, `[Z]` Zitat, `[G]` Gruppe, `[D]` Ableitung, `[U]` unsicher; `[D]`/`[U]` nie als Aussage des Gesprächspartners wiedergeben. Neue Gespräche gemäß Anhang C; Kapitel 3 nicht umschreiben. Transkriptfehler: „Vista DOM“ = BISTA-DOM. Ignorieren: `~$*`, `.DS_Store`.
+- Gesprächsinhalte sind Bundesbank-Interna: nicht außerhalb des Projekts weitergeben. Secrets nie ins Repo.

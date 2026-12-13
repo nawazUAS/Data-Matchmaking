@@ -1,2 +1,6 @@
-# Laufzeit (geprüft am 10.12.2026: Release 01.12.2026, keine bekannten Schwachstellen laut PyPI)
-streamlit==1.68.0
+# Laufzeit (Versionen am 11.12.2026 gegen PyPI geprüft; zugelassene Lizenzen: MIT/BSD/Apache-2.0)
+fastapi==0.167.0
+uvicorn==0.56.0
+pydantic==2.14.4
+networkx==3.7
+openai==3.66.0

@@ -1,3 +1,4 @@
 -r requirements.txt
-# Tests (Release 27.10.2026, keine bekannten Schwachstellen laut PyPI)
+# Tests
 pytest==9.2.0
+httpx==0.29.0
