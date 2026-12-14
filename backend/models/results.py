@@ -160,6 +160,10 @@ class Combination(BaseModel):
     limitations: list[str]
     unknowns: list[str]
     graph: GraphView
+    is_primary: bool = False
+    covered_needs: list[str] = Field(default_factory=list)
+    uncovered_needs: list[str] = Field(default_factory=list)
+    coverage_status: str = ""
 
 
 class FurtherDataset(BaseModel):
@@ -173,7 +177,9 @@ class RecommendationResponse(BaseModel):
     query_terms: list[str]
     datasets: list[DatasetCard]
     excluded: list[ExcludedDataset]
-    combinations: list[Combination]
+    primary_recommendation: Combination | None = None
+    alternatives: list[Combination] = Field(default_factory=list)
+    combinations: list[Combination] = Field(default_factory=list)
     further_datasets: list[FurtherDataset]
     caveats: list[str]
     unknowns: list[str]

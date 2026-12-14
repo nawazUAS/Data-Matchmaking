@@ -2,7 +2,7 @@
 
 Dieses Dokument soll einer KI (oder einer neuen Entwicklerin) ermöglichen, **Data Matchmaking 2.0** ohne Rückfragen zu verstehen, zu bedienen, zu testen und sicher zu ändern. Es beschreibt Zweck, Architektur, Komponenten, Datenmodelle und danach einen **konkreten Nutzerverlauf Schritt für Schritt** mit der Reaktion des Systems, allen Fallstricken und Edge Cases.
 
-Alle Verhaltensaussagen sind am Code gelesen oder per Testlauf belegt (Stand: Branch `datamatchmaking-2.0`, 96 Tests grün). Wo etwas nur eine Annahme oder eine Grenze ist, steht das ausdrücklich dabei. Ergänzend: [`ARCHITEKTUR.md`](ARCHITEKTUR.md) (Kurzüberblick mit Diagramm), [`KONZEPT.md`](KONZEPT.md) (fachliche Herkunft der Entscheidungen; beschreibt teils noch den Vorgängerstand mit Streamlit, `matchmaking/` und Evaluation).
+Alle Verhaltensaussagen sind am Code gelesen oder per Testlauf belegt (Stand: Branch `datamatchmaking-2.0`, 121 Tests grün). Wo etwas nur eine Annahme oder eine Grenze ist, steht das ausdrücklich dabei. Ergänzend: [`ARCHITEKTUR.md`](ARCHITEKTUR.md) (Kurzüberblick mit Diagramm), [`KONZEPT.md`](KONZEPT.md) (fachliche Herkunft der Entscheidungen; beschreibt teils noch den Vorgängerstand mit Streamlit, `matchmaking/` und Evaluation).
 
 ---
 
@@ -65,7 +65,7 @@ backend/
 frontend/            index.html, css/styles.css, js/{main,views,ui,graph,api,dom}.js
 data/                datasets.json (34), mapping.json (44 Paare)  – nicht verändern
 docs/  context/      Dokumentation und Gesprächsdokumentation
-tests/               96 Tests (pytest)
+tests/               121 Tests (pytest)
 ```
 
 ### Architektur
@@ -226,16 +226,23 @@ Ziel: eine **begründete Hauptempfehlung** für eine gemeinsame Datengrundlage a
 
 `recommend()`:
 
-1. `search` mit `top_datasets` → Karten (Suchreihenfolge, wird nie verändert) und Informationsbedarfe (`needs`, je Bedarf `covered_by` als Textindiz, `priority` central/supplementary/unclassified).
-2. **Kandidaten:** Einzeldatensätze und Mengen aus 2 bis `max_set_size` (Standard 3, Bereich 2 bis 3) Datensätzen. Eine Menge ist nur zulässig, wenn
-   - jeder Datensatz einen Bedarf abdeckt, den die übrigen der Menge nicht abdecken (inhaltlicher Beitrag),
-   - **alle Paare** dokumentiert verknüpfbar sind (bei drei Datensätzen genügt ein Pfad über einen Zwischendatensatz nicht),
+1. `search` mit `top_datasets` → Karten (Suchreihenfolge, wird nie verändert) und Abdeckung je Informationsbedarf (Textindiz).
+2. **Kandidaten:** Mengen aus `min_set_size` bis `max_set_size` (Standard 2–3, konfigurierbar) Datensätzen. Eine Menge ist nur zulässig, wenn
+   - der Verknüpfungsgraph zusammenhängend ist (`len(comps) == 1`),
    - keine **Zwillinge** (`BAKIS-M/BAKIS-W`, `BISTA-DOM/BISTA-MOF`, `SIFCT/SITS`, `find_indistinguishable`) gemeinsam vorkommen,
    - der Zeitstatus der Menge kein `CONFLICT` ist. `LIMITED`/`UNKNOWN` bleiben und erhalten Einschränkungen.
-3. **Hauptempfehlung:** kleinster Schlüssel `(−zentrale Bedarfe, Zahl Datensätze, −ergänzende Bedarfe, Widersprüche, Einschränkungen, Suchränge, Kürzel)`. Das ist eine lexikographische Reihenfolge nach sichtbaren Kriterien (`MAIN_CRITERIA`, im API-Feld `selection_criteria`), kein gewichteter Gesamtscore. Verknüpfungsart, Mapping-Schritte, Zahl gemeinsamer Identifikatoren und Graphnähe kommen darin **nicht** vor `[D]`.
-4. **Alternativen:** höchstens 3 (`max_combinations − 1`), die alle Bedarfe der Hauptempfehlung abdecken und Mehrwert haben (zusätzlicher Bedarf oder dokumentiert andere Kategorie/Periodizität/anderer Zeitraum). Je Alternative `added_value` und `differences_to_main`.
-5. **Platzierung:** `placements` listet jeden Treffer als `main`, `alternative` oder `individual`. `further_datasets` enthält alle Treffer außerhalb der Hauptempfehlung mit `combinability` gegenüber der Hauptempfehlung (`direct`, `indirect`, `none_derivable`, `not_assessable`).
-6. **Fallback:** Lässt sich kein Bedarf zuordnen (z. B. Regelanalyse ohne `required_information`), ist die Hauptempfehlung der höchstplatzierte Treffer als Einzeldatensatz; eine Ergänzung wird nicht erfunden.
+3. **Hauptempfehlung & Sortierung:** lexikographischer Sortierschlüssel:
+   - 1. Fachliche Informationsabdeckung (`-covered_count`: Kombinationen mit mehr abgedeckten `InformationNeeds` gewinnen)
+   - 2. Fachliche Rollen-/Perspektivenkomplementarität (`has_comp_roles` vor `complementary`)
+   - 3. Zeitliche Eignung (`Status.OK` < `LIMITED` < `UNKNOWN`)
+   - 4. Mapping-Distanz (`max_steps`: 0 vor 1 vor 2+)
+   - 5. Verknüpfungsart (`direct` vor `indirect`)
+   - 6. Mengengröße (`len(members)`: Occam's Razor)
+   - 7. Suchrangsumme (`sum(cards[m].rank)` als Tie-Breaker)
+   - 8. Lexikografischer Tie-Breaker (`members`).
+   Kein gewichteter Gesamtscore. Die bestplatzierte Kombination wird zur `primary_recommendation` (`is_primary = True`). Jede Kombination weist `coverage_status`, `covered_needs` und `uncovered_needs` transparent aus.
+4. **Alternativen:** nachfolgende Kombinationen bis `max_alternatives` (`is_primary = False`).
+5. **Weitere Datensätze:** `further_datasets` enthält alle Suchtreffer, die in keiner Kombination enthalten sind, mit Begründung (nicht ausgeschlossen).
 7. **Hinweise (`caveats`) und Unbekanntes (`unknowns`):** feste Hinweise zu Entscheidung, Verknüpfung, „keine Verknüpfung heißt nicht unmöglich“ und zur Basis des Vorschlags (`HINT_BASIS`), plus dynamische (Laufend-Annahme aktiv, Zwillinge, ausgeblendete Datensätze, „keine Kombination mit dokumentierter Verknüpfung erkannt“).
 
 Grenzen: Rollen (abhängig/erklärend/Kontrolle/Kontext) kennt nur die LLM-Analyse; in der Regelanalyse zählen alle Bedarfe als zentral. Nur die ersten 6 Bedarfe werden Datensätzen zugeordnet. Die Zuordnung ist ein Textindiz auf Katalogtexten, keine Variablenprüfung.

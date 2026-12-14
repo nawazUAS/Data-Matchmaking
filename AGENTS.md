@@ -2,39 +2,29 @@
 
 This file provides guidance to agents when working with code in this repository.
 
-## Projekt und Befehle
-- Seminarprojekt (Frankfurt UAS, Gruppe 6): Data-Matchmaking-Prototyp (FastAPI, Vanilla-JS-Frontend, NetworkX, OpenAI optional, eigenes BM25; keine DB/Cloud/Neo4j). Ohne `OPENAI_API_KEY` läuft ein definierter Fallback (Regelanalyse + nur BM25). Doku/UI/Kommentare Deutsch, Code-Bezeichner Englisch. Spalten, Statuswerte und Texte der Daten nicht übersetzen.
-- Python ≥ 3.11 nötig (Systempython ist 3.9) → immer `.venv/bin/python` (venv nicht committen):
-  - Tests: `.venv/bin/python -m pytest tests -q`; einzeln: `.venv/bin/python -m pytest tests/test_backend_search.py::test_name -q`
-  - App: `.venv/bin/python -m backend` (fest `127.0.0.1`, Port über `PORT`, Default 8000); FastAPI liefert `frontend/` mit aus. Key in `.env` (siehe `.env.example`), nie committen.
-  - Kein Linter/Formatter/Build konfiguriert. Abhängigkeiten gepinnt (`requirements*.txt`, `requirements.lock.txt`); neue Pakete nur nach Prüfung von Pflege/Schwachstellen (`security.md`). `rank-bm25` bewusst nicht im Einsatz (eigenes `BM25` in `backend/core/search.py`).
-- Dokumentation: `docs/KI_ANWENDUNGSVERSTAENDNIS.md` zuerst lesen (Komponenten, Nutzerverlauf, Edge Cases); `docs/ARCHITEKTUR.md`; `docs/KONZEPT.md` (Herkunft jeder Entscheidung: Expertenaussage vs. Ableitung `[D]`; nennt teils alte Pfade `matchmaking/`, Streamlit).
+## Commands
+- **Environment**: Python ≥ 3.11 required (system Python is 3.9) → always use `.venv/bin/python`.
+- **Run App**: `.venv/bin/python -m backend` (binds to `127.0.0.1`, port via `PORT`, default `8000`; serves `frontend/` too). Key in `.env` (see `.env.example`), never commit. Without `OPENAI_API_KEY` a defined fallback runs (rule analysis + BM25 only).
+- **Run All Tests**: `.venv/bin/python -m pytest tests -q`
+- **Run Single Test**: `.venv/bin/python -m pytest tests/test_backend_search.py::test_name -q`
+- **Build/Lint**: None configured; frontend is native ES modules. Dependencies pinned in `requirements*.txt` (`rank-bm25` deliberately unused: own `BM25` in `backend/core/search.py`).
+- **Docs**: read `docs/KI_ANWENDUNGSVERSTAENDNIS.md` first; `docs/KONZEPT.md` still names old paths (`matchmaking/`, Streamlit).
 
-## Code-Stil
-- Jedes Modul: deutscher Docstring, dann `from __future__ import annotations`; Typen im Stil `list[dict]`, `X | None`.
-- Zwei Modellwelten: `@dataclass` in `backend/core/models.py` (nur Regelanalyse-Fallback), Pydantic in `backend/models/` (API und LLM-Schema). Zwei Dateien heißen `recommendation.py` (`backend/core/` = Fallback, `backend/services/` = aktiv); `backend/core/` importiert nie aus `backend/services|api`.
-- Katalogfehler: `CatalogError` (`backend/core/catalog.py`) mit deutscher Meldung, Ursache per `from exc`; ungültige Daten nie still verwerfen.
-- Frontend: ES-Module ohne Build; strikte CSP (`backend/main.py`) verbietet Inline-JS/CSS und externe Ressourcen. DOM nur über `frontend/js/dom.js` (`h`/`s`, Textknoten), nie `innerHTML` (ein Test prüft das).
-- Tests: OpenAI nie echt aufrufen, kein Netzwerk (`build_services(..., use_openai=False)`, `FakeEmbedder`, `FakeBackend`). `tests/conftest.py`: `catalog`/`searcher` (session-scope, echte Daten, nur lesend), `make_catalog(datasets, edges)`, `raw_dataset(abbr, **overrides)` – Mini-Kataloge statt `data/*.json` ändern. `sys.path`-Setup dort, Importe danach mit `# noqa: E402`. Katalogtexte sind englisch → Suchbegriffe englisch (`credit`, `bank`).
+## Code Style & Conventions
+- **Modules**: Every module begins with a German docstring, then `from __future__ import annotations`. `tests/conftest.py` sets `sys.path` first, later imports carry `# noqa: E402`. `backend/core/` never imports from `backend/services/` or `backend/api/`.
+- **Language**: Code identifiers English; comments, docs, UI strings German. Never translate dataset keys, columns, status values, catalog texts.
+- **Types**: Native typing (`list[dict]`, `X | None`).
+- **Two model worlds**: `@dataclass` in `backend/core/models.py` (rule-analysis fallback only); Pydantic v2 in `backend/models/` (API + LLM schema). Two files named `recommendation.py`: `backend/core/` = fallback, `backend/services/` = active.
+- **Errors**: Raise `CatalogError` (`backend/core/catalog.py`) with German message, chain `from exc`; never silently drop invalid catalog data. API key only via `backend/config.py`; never expose key details, API error details or stack traces to the client.
+- **Frontend**: Strict CSP (`backend/main.py`) forbids inline JS/CSS and CDNs. DOM only via `frontend/js/dom.js` (`h()`, `s()`, text nodes); a test fails if any JS contains `innerHTML`.
+- **Tests**: Never call live OpenAI (`build_services(..., use_openai=False)`, `FakeEmbedder`, `FakeBackend`). Fixtures in `tests/conftest.py`: `catalog`/`searcher` (session scope, real data, read-only), `make_catalog(datasets, edges)`, `raw_dataset(abbr, **overrides)` – never edit `data/*.json` for tests. Search terms English (`credit`, `bank`); catalog texts are English.
 
-## Architektur-Regeln
-- Kein Gesamtscore, keine „beste Kombination“. Rang = nur Suchreihenfolge; RRF-Fusionswert wird nie ausgegeben.
-- LLM nur für die Interpretation der Forschungsfrage (`backend/models/llm_schema.py` hat bewusst keine Felder für Datensätze/Identifikatoren/Mappings; strict mode: keine Defaults/Constraints, neue Profilfelder in `backend/models/requirements.py` und im Schema-Spiegel pflegen). Pfade, Suche, Prüfungen deterministisch in Python.
-- API-Key nur über `backend/config.py`; nie in Antworten/Logs/Frontend, API-Fehlerdetails nicht an Nutzer durchreichen.
-- Nutzerwahl im UI steuert das Backend: Ableitung `AnalyzeRequest.method` (`llm`|`rules`, Streaming über `POST /api/analyze/stream`, NDJSON `preview`/`final`/`error`, nur `final` gilt als Profil) und Suchverfahren `RecommendOptions.search_method` (`bm25`|`embedding`|`hybrid`; ausdrücklich gewähltes `embedding` ohne Key liefert Hinweis statt stillem BM25-Fallback, `search_mode` = `semantic_only`). Logos aus `images/` unter `/images` (Bundesbank-Logo ist WebP). Formularfelder: Gegenstand, Informationen, Zeitraum, Raum; Rückfragen nur dazu (`QUESTION_PRIORITY`).
-- Trefferqualität nie als geprüft darstellen (System nicht evaluiert).
-
-## Fachliche Sprachregeln (Tests prüfen den Wortlaut)
-- Fehlendes `end_year` = „Ende nicht dokumentiert“ (`TimeSpan.end_status`), **nicht** „laufend“. Laufend nur über `Requirements.assume_open_end_ongoing` bzw. `SearchFilters.assume_open_end_ongoing` (abschaltbar, als Annahme ausgewiesen).
-- Status nur aus `backend/models/results.py` (`Status`), Linktexte aus `LABEL_*` in `backend/services/compatibility_engine.py`; keine eigenen Strings. `UNKNOWN` (Katalog schweigt) ≠ `NOT_EVALUATED` (keine Anforderung) ≠ `CONFLICT`; abweichende Einheit/Periodizität = `LIMITED`.
-- `LinkInfo.kind == "none"` = „keine dokumentierte Verknüpfungsmöglichkeit anhand der Metadaten erkannt“, nie „nicht kombinierbar“. Fehlende IDs = „nicht dokumentiert“.
-- Match Rate, Join-Verlust, Overlap: immer „nicht geprüft“; nichts erfinden/schätzen. Inhaltliche Eignung ≠ Kombinierbarkeit.
-
-## Daten
-- `data/datasets.json` (34 Einträge): Schlüssel `abbreviation`, case-sensitiv, mit Leerzeichen (`SHS-Base plus`). Optionale, unregelmäßige Felder: `end_year` (fehlt bei 15), `start_month`/`start_quartal` (alternativ), `end_month`, `url`, `parts`, `requiredRegistration` (fehlt/`null`), `requiredDocuments`, `extra*`.
-- `data/mapping.json` (44 Paare): Identifikator-Paare ohne Datensatznamen, ungerichtet (`IdentifierGraph` legt beide Richtungen an). Eine Kante belegt nur, dass eine Mapping-Tabelle existiert. `["RIAD","BAID"]` ist die einzige Verbindung für `BAID`.
-- Identifikatoren nie erfinden: nur im Katalog `SYSNR`, `ISIN`, `PATSTAT_CD`; nur im Mapping `BVD_CD`, `DE_BAKISN_CD`, `EUTL_ID`, `SCHUFA_ID`. Ohne Identifikator: `BAKIS-M`, `BAKIS-W`, `PHF`, `FLS`, `BOP-HH`, `RWI-GEO-RED`.
-
-## Kontext und Datenschutz
-- `context/Gesprächs-_und_Interviewdokumentation.md` ist die zentrale Wissensbasis. Tags: `[A]` Paraphrase, `[Z]` Zitat, `[G]` Gruppe, `[D]` Ableitung, `[U]` unsicher; `[D]`/`[U]` nie als Aussage des Gesprächspartners wiedergeben. Neue Gespräche gemäß Anhang C; Kapitel 3 nicht umschreiben. Transkriptfehler: „Vista DOM“ = BISTA-DOM. Ignorieren: `~$*`, `.DS_Store`.
-- Gesprächsinhalte sind Bundesbank-Interna: nicht außerhalb des Projekts weitergeben. Secrets nie ins Repo.
+## Domain Rules (tests assert wording)
+- **No overall score / "best combination"**: rank = search order only; RRF value never shown; hit quality never presented as verified. Match rate, join loss, overlap: always "nicht geprüft".
+- **Missing `end_year`** = „Ende nicht dokumentiert“ (`TimeSpan.end_status`), **never** „laufend“. Ongoing only via `Requirements.assume_open_end_ongoing` / `SearchFilters.assume_open_end_ongoing`.
+- **Status/labels**: Status only from `Status` in `backend/models/results.py`, link texts from `LABEL_*` in `backend/services/compatibility_engine.py`; no own strings. `UNKNOWN` (catalog silent) ≠ `NOT_EVALUATED` (no requirement) ≠ `CONFLICT`; differing unit/periodicity = `LIMITED`. `LinkInfo.kind == "none"` = „keine dokumentierte Verknüpfungsmöglichkeit anhand der Metadaten erkannt“, never „nicht kombinierbar“.
+- **Identifiers**: Never invent. Only in catalog: `SYSNR`, `ISIN`, `PATSTAT_CD`. Only in mapping: `BVD_CD`, `DE_BAKISN_CD`, `EUTL_ID`, `SCHUFA_ID`. Without identifier: `BAKIS-M`, `BAKIS-W`, `PHF`, `FLS`, `BOP-HH`, `RWI-GEO-RED`. `data/mapping.json` is undirected identifier pairs (`IdentifierGraph` adds both directions), not dataset relations.
+- **Dataset key** `abbreviation` is case-sensitive with spaces (`SHS-Base plus`). `end_year` missing in 15 of 34 entries.
+- **LLM schema**: `backend/models/llm_schema.py` mirrors `backend/models/requirements.py` (OpenAI strict mode: no defaults/constraints); new profile fields go in both. LLM only interprets the research question; never add dataset/identifier/mapping fields.
+- **Recommendation response**: `primary_recommendation` + `alternatives`; `combinations` = both concatenated (kept for compatibility). Sizes via `RecommendOptions.min_set_size`/`max_set_size`, count capped by `min(max_combinations, 1 + max_alternatives)`.
+- **Privacy**: `context/` interview content is Bundesbank-internal; do not share outside the project.

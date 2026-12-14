@@ -1,6 +1,6 @@
 # Data-Matchmaking
 
-Seminarprojekt Frankfurt UAS, Gruppe 6. Die Anwendung führt Forschende in Economics und Finance von einer **Forschungsfrage** zu **geeigneten Datensätzen** des Bundesbank-Forschungsdatenkatalogs und zu einer **begründeten Hauptempfehlung für eine gemeinsame Datengrundlage** (1 bis 3 Datensätze, dokumentiert verknüpfbar) mit wenigen Alternativen und sichtbaren Einzeldatensätzen.
+Seminarprojekt Frankfurt UAS, Gruppe 6. Die Anwendung führt Forschende in Economics und Finance von einer **Forschungsfrage** zu **geeigneten Datensätzen** des Bundesbank-Forschungsdatenkatalogs und zu einer **begründeten Hauptempfehlung für eine gemeinsame Datengrundlage** (2 bis 3 Datensätze, dokumentiert verknüpfbar) mit Alternativen und transparent ausgewiesenem Bedarfsabdeckungsstatus.
 
 Das System ist eine **Entscheidungsunterstützung auf Basis von Katalog-Metadaten**. Es gibt keinen Gesamtscore und keine „beste Kombination“; die Auswahl der Datengrundlage trifft der Forschende.
 

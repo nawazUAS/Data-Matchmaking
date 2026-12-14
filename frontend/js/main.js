@@ -131,7 +131,7 @@ async function search() {
   render();
   try {
     state.result = await api.recommend(state.profile, state.filters,
-      { top_datasets: 8, max_combinations: 6, max_set_size: 2, search_method: state.searchMethod });
+      { top_datasets: 8, max_combinations: 6, max_set_size: 3, search_method: state.searchMethod });
     state.step = 3;
   } catch (err) {
     state.error = err.message;

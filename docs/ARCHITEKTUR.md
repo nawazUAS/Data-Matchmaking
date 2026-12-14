@@ -32,7 +32,7 @@ flowchart LR
 | Hybride Suche | `backend/services/dataset_search.py` | Filter → BM25 (Top 15) und Semantik (Top 10) → Reciprocal Rank Fusion (k = 60) → Begründungen, Prüfungen, Abdeckung je Informationsbedarf |
 | Metadatenprüfungen | `backend/services/metadata_checks.py` | Zeit (Jahresebene), Frequenz, Einheit (Heuristik aus `category`), Raum, Identifikatoren |
 | Kompatibilitätsengine | `backend/services/compatibility_engine.py` | Graph, Pfade, Join-Plan (Spannbaum), Graph-Teilansicht |
-| Empfehlung | `backend/services/recommendation.py` | Hauptempfehlung (1 bis 3 Datensätze), wenige Alternativen, Platzierung aller Treffer, Hinweise, Einzeldatensätze mit Kombinierbarkeit |
+| Empfehlung | `backend/services/recommendation.py` | Hauptempfehlung (2 bis 3 Datensätze), Alternativen, Platzierung aller Treffer, Bedarfsabdeckungsstatus, Hinweise, weitere Datensätze |
 | API | `backend/api/routes.py` | `/api/health`, `/api/catalog/options`, `/api/analyze`, `/api/analyze/stream` (NDJSON), `/api/profile/refresh`, `/api/search`, `/api/recommend` |
 | Frontend | `frontend/` | Fünf Ansichten, SVG-Graph, kein Framework |
 
@@ -75,13 +75,20 @@ Ergänzende Prüfungen je Paar: gemeinsamer Zeitraum (Jahresebene, `conflict` nu
 
 Die Mapping-Struktur beeinflusst weder den Suchrang noch die Auswahl der Treffer noch die Reihenfolge der Kandidaten. Eine dokumentierte Verknüpfung ist ausschließlich die *Voraussetzung*, mehrere Datensätze zu einer Datengrundlage zusammenzufassen.
 
-**Hauptempfehlung.** Kandidaten sind Einzeldatensätze und Mengen aus 2 bis 3 Datensätzen. Eine Menge ist nur zulässig, wenn (a) jeder Datensatz mindestens einen Informationsbedarf abdeckt, den kein anderer der Menge abdeckt (inhaltlicher Beitrag), (b) alle Paare dokumentiert verknüpfbar sind (ein Pfad über einen Zwischendatensatz genügt bei drei Datensätzen nicht), (c) keine laut Katalog ununterscheidbaren Varianten gemeinsam vorkommen und (d) kein dokumentierter Zeitwiderspruch besteht. Die Reihenfolge ist lexikographisch nach sichtbaren Kriterien (`MAIN_CRITERIA`): Abdeckung zentraler Bedarfe, Sparsamkeit, ergänzende Bedarfe und individuelle Eignung, erst dann Suchreihenfolge. Es gibt keinen gewichteten Gesamtscore. Verknüpfungsart, Zahl der Mapping-Schritte, Zahl gemeinsamer Identifikatoren und Graphnähe gehen nicht ein (eigene Ableitung `[D]`, gestützt auf INT-001 für die Hauptvariable und GES-005 für „keine Gewichtung“).
+**Hauptempfehlung und Alternativen.** Kandidaten sind Mengen aus 2 bis `max_set_size` (Standard 3, Bereich 2 bis 5) Datensätzen. Eine Menge ist nur zulässig, wenn (a) der Verknüpfungsgraph zusammenhängend ist (`len(comps) == 1`), (b) keine laut Katalog ununterscheidbaren Varianten (`_twins`) gemeinsam vorkommen und (c) kein dokumentierter Zeitwiderspruch (`Status.CONFLICT`) besteht. Die Reihenfolge ist strikt lexikographisch:
 
-**Alternativen** (höchstens 3, `ALT_CRITERIA`): decken mindestens dieselben Bedarfe ab wie die Hauptempfehlung und bieten nachvollziehbaren Mehrwert (zusätzlicher Bedarf, oder dokumentiert andere Kategorie/Periodizität/Zeitraum). Je Alternative werden `added_value` und `differences_to_main` ausgegeben. `max_combinations` ist die Obergrenze für Hauptempfehlung plus Alternativen.
+1. **Fachliche Informationsabdeckung** (`-covered_count`): Kombinationen mit mehr abgedeckten `InformationNeeds` gewinnen immer.
+2. **Fachliche Komplementarität** (`has_comp_roles` vor `complementary`): Kombinationen mit komplementären Rollen (`dependent` + `explanatory`) oder unterschiedlichen Datenkategorien werden bevorzugt.
+3. **Zeitliche Eignung** (`Status.OK` < `LIMITED` < `UNKNOWN`).
+4. **Geringe Mapping-Distanz** (`max_steps`: 0 vor 1 vor 2+).
+5. **Verknüpfungsart** (`direct` vor `indirect`).
+6. **Kombinationsgröße** (`len(members)`: Occam's Razor – kleinere Mengen bei gleicher Abdeckung bevorzugt).
+7. **Suchrangsumme** (`sum(cards[m].rank)` als nachgelagerter Relevanz-Tie-Breaker).
+8. **Lexikografischer Tie-Breaker** (`members`).
 
-**Einzeldatensätze.** Jeder gefundene Datensatz erscheint in `placements` (`main`/`alternative`/`individual`). Alle nicht in der Hauptempfehlung enthaltenen stehen in `further_datasets`, mit Kombinierbarkeit gegenüber der Hauptempfehlung. „Keine Verknüpfung erkannt“ (`none_derivable`) und „nicht beurteilbar, weil Identifikatoren fehlen“ (`not_assessable`) werden unterschieden und nie als „nicht kombinierbar“ formuliert (GES-002: Direkt besser als indirekt gilt nur als Beschreibung der Verknüpfung).
+Es gibt keinen gewichteten Gesamtscore. Die erstplatzierte Kombination wird zur `primary_recommendation` (`is_primary = True`), nachfolgende bis zu `max_alternatives` bilden `alternatives` (`is_primary = False`). Beide werden für Abwärtskompatibilität in `combinations` verkettet. Jede Kombination weist `coverage_status`, `covered_needs` und `uncovered_needs` transparent aus.
 
-**Keine Erweiterung ohne Grund.** Deckt ein Datensatz bereits alle zuordenbaren Bedarfe ab, bleibt die Hauptempfehlung ein Einzeldatensatz. Lässt sich kein Bedarf zuordnen, wird der höchstplatzierte Treffer als Einzeldatensatz ausgegeben, ohne Ergänzung.
+**Weitere Datensätze.** Datensätze aus den Suchtreffern, die in keiner der vorgeschlagenen Kombinationen enthalten sind, stehen unter `further_datasets` mit Begründung (nicht ausgeschlossen).
 
 Rollen (abhängig/erklärend/Kontrolle/Kontext) liegen nur vor, wenn das LLM sie ableiten konnte; ohne LLM zählen alle Bedarfe als zentral. Die Zuordnung Datensatz ↔ Bedarf ist ein Textindiz auf Katalogtexten, keine Variablenprüfung. Ground Truth wird von der Produktivlogik nicht gelesen; `placements` und `needs` sind nur für eine spätere unabhängige Evaluation vorbereitet.
 

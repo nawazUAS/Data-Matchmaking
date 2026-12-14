@@ -120,9 +120,12 @@ def services():
 
 def test_recommendation_end_to_end_without_api_key(services):
     profile = services.analyzer.analyze(Q + " Zeitraum 2005 bis 2015.")
-    r = services.recommender.recommend(profile, SearchFilters(), RecommendOptions(top_datasets=8, max_combinations=4))
+    r = services.recommender.recommend(profile, SearchFilters(), RecommendOptions(top_datasets=8, max_combinations=4, max_set_size=2))
     assert r.search_mode == "keywords_only" and r.datasets
+    assert r.primary_recommendation is not None
+    assert r.primary_recommendation.is_primary is True
     assert 1 <= len(r.combinations) <= 4
+    assert r.combinations[0] == r.primary_recommendation
     for c in r.combinations:
         assert c.kind in ("direct", "indirect") and len(c.members) == 2
         assert c.pairs[0].link.paths, "Pfad muss nachvollziehbar sein"
@@ -130,6 +133,134 @@ def test_recommendation_end_to_end_without_api_key(services):
         assert c.unknowns and c.reasons
     assert r.caveats[0].startswith("Diese Ausgabe ist eine Entscheidungsunterstützung")
     assert any("keine nachgewiesene Verknüpfung" in x for x in r.caveats)
+
+
+def test_primary_recommendation_and_alternatives_structure(services):
+    profile = services.analyzer.analyze(Q)
+    r = services.recommender.recommend(profile, SearchFilters(), RecommendOptions(top_datasets=8, max_combinations=5, max_alternatives=3))
+    assert r.primary_recommendation is not None
+    assert r.primary_recommendation.is_primary is True
+    assert "Hauptempfehlung" in r.primary_recommendation.title
+    assert len(r.alternatives) <= 3
+    for a in r.alternatives:
+        assert a.is_primary is False
+        assert "Alternative" in a.title
+    assert r.combinations == [r.primary_recommendation] + r.alternatives
+
+
+def test_functional_coverage_overrides_direct_linkage(make_catalog):
+    # A deckt "balance" ab, B deckt "investment" ab. A und B sind INDIREKT über Mapping verbunden.
+    # C deckt ebenfalls nur "balance" ab und ist mit A DIREKT verbunden.
+    edges = [["ID_A", "ID_B"]]
+    cat = make_catalog(
+        [
+            raw_dataset("A", name="Enterprise Balance Sheets", identifiers=["ID_A"], description="balance sheets of enterprises"),
+            raw_dataset("B", name="Foreign Direct Investment", identifiers=["ID_B"], description="foreign direct investment statistics"),
+            raw_dataset("C", name="Corporate Balance Records", identifiers=["ID_A"], description="balance records of corporations"),
+        ],
+        edges,
+    )
+    sv = build_services(Settings(openai_api_key=None, datasets_path=_write(cat, "fc_d"), mapping_path=_write_map(edges)), use_openai=False)
+    sv.recommender.engine = CompatibilityEngine(cat)
+
+    from backend.models.requirements import InformationNeed
+    p = RequirementProfile(
+        research_question="impact of foreign direct investment on enterprise balance sheets",
+        search_terms=["investment", "balance"],
+        required_information=[
+            InformationNeed(text="investment", origin="inferred", confidence="high", rationale=""),
+            InformationNeed(text="balance", origin="inferred", confidence="high", rationale=""),
+        ],
+    )
+    r = sv.recommender.recommend(p, SearchFilters(), RecommendOptions(top_datasets=5, max_set_size=2))
+    assert r.primary_recommendation is not None
+    # A+B (indirekt) deckt beide Bedarfe ab und MUSS vor A+C (direkt) gewinnen
+    primary_members = {m.abbreviation for m in r.primary_recommendation.members}
+    assert primary_members == {"A", "B"}
+    assert r.primary_recommendation.kind == "indirect"
+
+
+def test_three_dataset_combination_evaluated_when_configured(make_catalog):
+    cat = make_catalog(
+        [
+            raw_dataset("A", name="Bank Credits", identifiers=["ID_1"], description="bank credit statistics"),
+            raw_dataset("B", name="Firm Balance", identifiers=["ID_1", "ID_2"], description="firm balance sheets"),
+            raw_dataset("C", name="Regional Climate", identifiers=["ID_2"], description="regional climate risk data"),
+        ],
+        [["ID_1", "ID_2"]],
+    )
+    sv = build_services(Settings(openai_api_key=None, datasets_path=_write(cat, "tri_d"), mapping_path=_write_map()), use_openai=False)
+    sv.recommender.engine = CompatibilityEngine(cat)
+
+    from backend.models.requirements import InformationNeed
+    p = RequirementProfile(
+        research_question="bank credits, firm balance and regional climate risks",
+        search_terms=["credit", "balance", "climate"],
+        required_information=[
+            InformationNeed(text="credit", origin="inferred", confidence="high", rationale=""),
+            InformationNeed(text="balance", origin="inferred", confidence="high", rationale=""),
+            InformationNeed(text="climate", origin="inferred", confidence="high", rationale=""),
+        ],
+    )
+    r = sv.recommender.recommend(p, SearchFilters(), RecommendOptions(top_datasets=5, max_set_size=3))
+    assert r.primary_recommendation is not None
+    assert len(r.primary_recommendation.members) == 3
+    assert {m.abbreviation for m in r.primary_recommendation.members} == {"A", "B", "C"}
+
+
+def test_gt001_midi_and_janis_ustan_is_recognized_and_prioritized(services):
+    q = (
+        "Welche Auswirkungen hat die Internationalisierung durch ausländische Direktinvestitionen (FDI) "
+        "auf die wirtschaftliche Performance deutscher Unternehmen? Zeitraum 1999 bis 2018."
+    )
+    prof = services.analyzer.analyze(q)
+    r = services.recommender.recommend(prof, SearchFilters(), RecommendOptions(top_datasets=8, max_set_size=3))
+    assert r.primary_recommendation is not None
+    all_combos = [r.primary_recommendation] + r.alternatives
+    # MiDi und JANIS-Ustan / JANIKA müssen als valide indirekte Kombinationen erkannt und gegenüber fachfremden direkten Paaren priorisiert sein
+    combos_with_midi = [c for c in all_combos if any(m.abbreviation == "MiDi" for m in c.members)]
+    assert len(combos_with_midi) >= 1
+    # Hauptempfehlung muss MiDi mit Unternehmensbilanzen (JANIKA oder JANIS-Ustan) kombinieren
+    primary_abbrs = {m.abbreviation for m in r.primary_recommendation.members}
+    assert "MiDi" in primary_abbrs
+    assert primary_abbrs & {"JANIKA", "JANIS-Ustan"}
+
+
+def test_lexicon_fdi_does_not_trigger_financial_statements_concept():
+    from backend.services.research_analyzer import concept_terms
+    fdi_terms = concept_terms("Direct Investment (FDI)")
+    assert "direct" in fdi_terms and "microdatabase" in fdi_terms
+    # Darf nicht fälschlich 'annual' oder 'statements' aus jahresabschluss triggern
+    assert "annual" not in fdi_terms and "statements" not in fdi_terms
+
+    perf_terms = concept_terms("Firm Performance / Financial Statements")
+    assert "annual" in perf_terms and "statements" in perf_terms
+
+
+def test_gt001_with_structured_needs_yields_full_coverage_and_midi_janis_ustan(services):
+    from backend.models.requirements import InformationNeed, Role
+    p_llm = RequirementProfile(
+        research_question=(
+            "Welche Auswirkungen hat die Internationalisierung durch ausländische Direktinvestitionen (FDI) "
+            "auf die wirtschaftliche Performance deutscher Unternehmen? Zeitraum 1999 bis 2018."
+        ),
+        search_terms=["internationalization", "fdi", "direct investment", "firm performance", "financial statements"],
+        time_period={"start": 1999, "end": 2018, "known": True},
+        required_information=[
+            InformationNeed(text="Direct Investment (FDI)", role=Role.EXPLANATORY, search_terms=["fdi", "direct investment", "midi"]),
+            InformationNeed(text="Firm Performance / Financial Statements", role=Role.DEPENDENT, search_terms=["balance sheet", "financial statements", "profitability", "janis", "janika"]),
+        ],
+    )
+    r = services.recommender.recommend(p_llm, SearchFilters(), RecommendOptions(top_datasets=8, max_set_size=3))
+    assert r.primary_recommendation is not None
+    assert r.primary_recommendation.is_primary is True
+    # Hauptempfehlung muss MiDi mit JANIS-Ustan kombinieren
+    primary_abbrs = {m.abbreviation for m in r.primary_recommendation.members}
+    assert primary_abbrs == {"MiDi", "JANIS-Ustan"}
+    assert set(r.primary_recommendation.covered_needs) == {"Direct Investment (FDI)", "Firm Performance / Financial Statements"}
+    assert r.primary_recommendation.uncovered_needs == []
+    assert "Vollständige Abdeckung" in r.primary_recommendation.coverage_status
+    assert "Deckt alle 2 dokumentierten Informationsbedarfe" in r.primary_recommendation.reasons[0]
 
 
 def test_no_composite_score_anywhere_in_output(services):
@@ -193,10 +324,10 @@ def _write(cat, name):
     return f
 
 
-def _write_map():
-    import tempfile
+def _write_map(edges=None):
+    import json, tempfile
     f = Path(tempfile.mkdtemp()) / "m.json"
-    f.write_text("[]")
+    f.write_text(json.dumps(edges or []))
     return f
 
 

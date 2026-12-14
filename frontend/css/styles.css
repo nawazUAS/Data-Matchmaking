@@ -227,8 +227,12 @@ details[open] > summary::before { transform: rotate(90deg); }
 
 /* ---------- Kombinationen ---------- */
 .ccard { display: grid; gap: 16px; }
+.ccard--primary { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
 .ccard__head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
 .ccard__head h3 { font-size: 18px; margin: 0; }
+.badge--primary { background: var(--brand); color: #fff; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.badge--alt { background: var(--surface-2); color: var(--ink-2); padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; }
+.section-subhead { font-size: 16px; font-weight: 700; color: var(--ink); margin: 20px 0 8px; }
 .kind { font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .kind--direct { color: var(--ok); }
 .kind--indirect { color: var(--brand); }
@@ -265,6 +269,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 
 /* ---------- Empfehlung ---------- */
 .reco { display: grid; gap: 10px; }
+.reco--primary { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
 .reco__top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; }
 .reco h3 { font-size: 17px; margin: 0; }
 .decision { border-left: 3px solid var(--teal); padding: 2px 0 2px 14px; color: var(--ink-2); font-size: 14px; margin-bottom: 14px; }
