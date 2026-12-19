@@ -288,9 +288,9 @@ export function resultsView(ctx) {
       h("p", { text: "Die Reihenfolge folgt der Suche und ist kein Qualitätsurteil. Es gibt keinen Gesamtscore." })),
       h("div", { class: "actions__right" },
         h("button", { class: "btn", type: "button", text: "← Anforderungen anpassen", onclick: () => ctx.goto(2) }),
-        found ? h("button", { class: "btn btn--primary", type: "button", text: "Kombinationen ansehen →", onclick: () => ctx.goto(4) }) : null)),
+        found ? h("button", { class: "btn btn--primary", type: "button", text: "Datengrundlage ansehen →", onclick: () => ctx.goto(4) }) : null)),
     banners(r.notices, "info"),
-    h("div", { class: "summary-bar" }, h("span", {}, h("b", { text: found }), " Datensätze"), h("span", {}, h("b", { text: r.combinations.length }), " Kombinationen"),
+    h("div", { class: "summary-bar" }, h("span", {}, h("b", { text: found }), " Datensätze"), h("span", {}, h("b", { text: r.combinations.length }), " Vorschläge"),
       h("span", {}, "Suchverfahren: ", h("b", { text: SEARCH_MODE_LABELS[r.search_mode] || r.search_mode })),
       r.excluded.length ? h("span", {}, h("b", { text: r.excluded.length }), " ausgeblendet") : null),
     found ? r.datasets.map(datasetCard) : h("div", { class: "card empty" }, h("h3", { text: "Nichts Passendes im Katalog gefunden" }),
@@ -311,6 +311,7 @@ function pathBlock(pair) {
 }
 
 function combinationCard(c) {
+  const isSingle = c.recommendation_type === "single" || c.members.length === 1;
   const members = h("div", { class: "members" }, c.members.map((m) => h("div", { class: "member" },
     h("b", { text: m.name }), h("small", { text: m.abbreviation }),
     m.covers.length ? h("small", { text: `Deckt möglicherweise: ${m.covers.join("; ")}` }) : null,
@@ -321,15 +322,15 @@ function combinationCard(c) {
       h("div", { class: "row gap-sm" },
         c.is_primary ? h("span", { class: "badge--primary", text: "Hauptempfehlung" }) : null,
         h("h3", { text: c.title })),
-      h("span", { class: `kind kind--${c.kind}`, text: c.kind === "direct" ? "Direkt verknüpfbar" : `Indirekt · ${plural(c.max_mapping_steps, "Mapping-Schritt", "Mapping-Schritte")}` })),
+      h("span", { class: `kind kind--${c.kind}`, text: c.kind_label })),
     members,
-    renderGraph(c.graph, `Verknüpfungspfad: ${c.members.map((m) => m.abbreviation).join(" und ")}`),
+    c.members.length > 1 ? renderGraph(c.graph, `Verknüpfungspfad: ${c.members.map((m) => m.abbreviation).join(" und ")}`) : null,
     h("div", { class: "cols-3" },
-      h("div", {}, h("h4", { text: "Warum diese Kombination" }), bullets(c.reasons)),
+      h("div", {}, h("h4", { text: isSingle ? "Warum dieser Datensatz" : "Warum diese Kombination" }), bullets(c.reasons)),
       h("div", {}, h("h4", { text: "Einschränkungen" }), c.limitations.length ? bullets(c.limitations, "why--warn") : h("p", { class: "row__hint", text: "Keine weiteren Einschränkungen aus den Metadaten erkennbar." })),
       h("div", {}, h("h4", { text: "Noch unbekannt" }), bullets(c.unknowns, "why--unk"))),
-    h("div", { class: "statusrow" }, timeCheck ? statusPill(timeCheck.status, "Gemeinsamer Zeitraum") : null),
-    details("Verknüpfungspfade und technische Details", c.pairs.map(pathBlock)));
+    h("div", { class: "statusrow" }, timeCheck ? statusPill(timeCheck.status, isSingle ? "Zeitraum" : "Gemeinsamer Zeitraum") : null),
+    c.pairs.length ? details("Verknüpfungspfade und technische Details", c.pairs.map(pathBlock)) : null);
 }
 
 export function combinationsView(ctx) {
@@ -337,8 +338,8 @@ export function combinationsView(ctx) {
   const hasCombos = r.primary_recommendation || (r.combinations && r.combinations.length > 0);
   const alts = r.alternatives || [];
   return h("div", { class: "stack" },
-    h("div", { class: "section-head" }, h("div", {}, h("h2", { text: hasCombos ? "Mögliche Datengrundlagen" : "Keine dokumentierte Kombination erkannt" }),
-      h("p", { text: "Vorgeschlagen werden Kombinationen mit dokumentierter Verknüpfungsmöglichkeit (gemeinsamer Identifikator oder Mapping-Tabelle). Die Hauptempfehlung priorisiert die fachlich passendste vollständige Datengrundlage." })),
+    h("div", { class: "section-head" }, h("div", {}, h("h2", { text: hasCombos ? "Mögliche Datengrundlagen" : "Keine geeignete Datengrundlage erkannt" }),
+      h("p", { text: "Vorgeschlagen werden geeignete Einzeldatensätze sowie Kombinationen mit dokumentierter Verknüpfungsmöglichkeit oder komplementärer Abdeckung. Die Hauptempfehlung priorisiert die fachlich passendste Datengrundlage." })),
       h("div", { class: "actions__right" },
         h("button", { class: "btn", type: "button", text: "← Datensätze", onclick: () => ctx.goto(3) }),
         h("button", { class: "btn btn--primary", type: "button", text: "Empfehlung ansehen →", onclick: () => ctx.goto(5) }))),
@@ -346,8 +347,8 @@ export function combinationsView(ctx) {
       r.primary_recommendation ? combinationCard(r.primary_recommendation) : null,
       alts.length ? h("h3", { class: "section-subhead", text: "Weitere Alternativen" }) : null,
       ...alts.map(combinationCard),
-    ].filter(Boolean) : h("div", { class: "card empty" }, h("h3", { text: "Unter den gefundenen Datensätzen wurde keine Verknüpfung erkannt" }),
-      h("p", { text: "Es konnte keine ausreichend begründbare Datensatzkombination identifiziert werden. Die gefundenen Einzeldatensätze werden separat dargestellt. Passe die Anforderungen an oder prüfe die Datensätze einzeln." })));
+    ].filter(Boolean) : h("div", { class: "card empty" }, h("h3", { text: "Unter den gefundenen Datensätzen wurde keine geeignete Datengrundlage erkannt" }),
+      h("p", { text: "Es konnte kein ausreichend begründbarer Datensatz bzw. keine Kombination identifiziert werden. Passe die Anforderungen an oder prüfe die Datensätze einzeln." })));
 }
 
 // ---------------------------------------------------------------- Empfehlung
@@ -386,8 +387,8 @@ export function recommendationView(ctx) {
           bullets(c.reasons.slice(0, 3)),
           c.limitations.length ? bullets(c.limitations.slice(0, 2), "why--warn") : null,
           h("p", { class: "row__hint", text: "Nicht geprüft: tatsächliche Beobachtungsüberschneidung und Match Rate." }))))) : null,
-    ].filter(Boolean) : h("div", { class: "card empty" }, h("h3", { text: "Keine Kombination mit dokumentierter Verknüpfung" }),
-      h("p", { text: "Es konnte keine ausreichend begründbare Datensatzkombination identifiziert werden. Die gefundenen Einzeldatensätze werden separat dargestellt." })),
+    ].filter(Boolean) : h("div", { class: "card empty" }, h("h3", { text: "Keine geeignete Empfehlung gefunden" }),
+      h("p", { text: "Es konnte kein ausreichend begründbarer Datensatz bzw. keine Kombination identifiziert werden. Die gefundenen Einzeldatensätze werden separat dargestellt." })),
     r.further_datasets.length ? h("div", { class: "card" }, h("h3", { text: "Weitere relevante Datensätze" }),
       h("p", { class: "row__hint", text: "Thematisch passend, aber ohne dokumentierte Verknüpfung in den Vorschlägen. Nicht ausgeschlossen." }),
       h("ul", { class: "further" }, r.further_datasets.map((f) => h("li", {}, h("b", { text: f.abbreviation }), ` – ${f.name}. ${f.reason}`)))) : null,

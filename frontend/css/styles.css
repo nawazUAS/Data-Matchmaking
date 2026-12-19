@@ -236,6 +236,7 @@ details[open] > summary::before { transform: rotate(90deg); }
 .kind { font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .kind--direct { color: var(--ok); }
 .kind--indirect { color: var(--brand); }
+.kind--none { color: var(--ink-2); }
 .members { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 24px; }
 .member { border-left: 3px solid var(--line-strong); padding: 2px 0 2px 12px; display: grid; gap: 4px; align-content: start; }
 .member b { font-size: 15px; }

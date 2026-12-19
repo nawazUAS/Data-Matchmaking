@@ -29,5 +29,5 @@ class RecommendOptions(BaseModel):
     top_datasets: int = Field(default=8, ge=3, le=15)
     max_combinations: int = Field(default=6, ge=1, le=10)
     max_alternatives: int = Field(default=5, ge=0, le=10)
-    min_set_size: int = Field(default=2, ge=2, le=3)
-    max_set_size: int = Field(default=3, ge=2, le=5)
+    min_set_size: int = Field(default=1, ge=1, le=3)
+    max_set_size: int = Field(default=3, ge=1, le=5)

@@ -284,7 +284,7 @@ def test_datasets_without_link_stay_visible_as_further(make_catalog):
                         raw_dataset("C", name="Credit gamma")])
     sv = build_services(Settings(openai_api_key=None, datasets_path=_write(cat, "d"), mapping_path=_write_map()), use_openai=False)
     p = RequirementProfile(research_question="credit", search_terms=["credit"])
-    r = sv.recommender.recommend(p)
+    r = sv.recommender.recommend(p, options=RecommendOptions(min_set_size=2))
     assert [m.abbreviation for m in r.combinations[0].members] == ["A", "B"]
     assert [f.abbreviation for f in r.further_datasets] == ["C"]
     assert "nicht ausgeschlossen" in r.further_datasets[0].reason
@@ -292,7 +292,7 @@ def test_datasets_without_link_stay_visible_as_further(make_catalog):
 
 def test_no_link_found_still_returns_result_and_hint(make_catalog):
     sv = build_services(Settings(openai_api_key=None, datasets_path=_write(None, "e"), mapping_path=_write_map()), use_openai=False)
-    r = sv.recommender.recommend(RequirementProfile(research_question="credit", search_terms=["credit"]))
+    r = sv.recommender.recommend(RequirementProfile(research_question="credit", search_terms=["credit"]), options=RecommendOptions(min_set_size=2))
     assert r.combinations == [] and len(r.further_datasets) == 2
     assert any("keine Kombination mit dokumentierter Verknüpfungsmöglichkeit" in c for c in r.caveats)
 
@@ -306,7 +306,8 @@ def test_time_conflict_combination_is_not_recommended(tmp_path):
     m.write_text("[]")
     sv = build_services(Settings(openai_api_key=None, datasets_path=p, mapping_path=m), use_openai=False)
     r = sv.recommender.recommend(RequirementProfile(research_question="credit", search_terms=["credit"]),
-                                 SearchFilters(apply_time_filter=False))
+                                 SearchFilters(apply_time_filter=False),
+                                 options=RecommendOptions(min_set_size=2))
     assert r.combinations == [] and len(r.datasets) == 2
 
 

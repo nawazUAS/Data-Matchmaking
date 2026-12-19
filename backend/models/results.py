@@ -148,6 +148,7 @@ class GraphView(BaseModel):
 class Combination(BaseModel):
     id: str
     title: str
+    recommendation_type: Literal["single", "combination"] = "combination"
     kind: Literal["direct", "indirect", "none"]
     kind_label: str
     members: list[Member]
