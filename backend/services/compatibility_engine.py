@@ -174,9 +174,10 @@ class CompatibilityEngine:
         comps = [sorted(c) for c in nx.connected_components(g)]
         return steps, comps
 
-    def set_checks(self, members: list[str], profile: RequirementProfile, assume_open: bool) -> list[Check]:
+    def set_checks(self, members: list[str], profile: RequirementProfile, assume_open: bool, linked: bool = True) -> list[Check]:
         spans = [self.catalog[m].time for m in members]
-        time_chk, _ = mc.time_check(spans, profile.time_period, assume_open, "Gemeinsamer Zeitraum")
+        label = "Gemeinsamer Zeitraum" if (len(members) > 1 and linked) else "Zeitliche Abdeckung"
+        time_chk, _ = mc.time_check(spans, profile.time_period, assume_open, label=label, linked=linked)
         return [time_chk]
 
     def graph_view(self, members: list[str], pairs: list[PairInfo], plan: list[JoinStep]) -> GraphView:

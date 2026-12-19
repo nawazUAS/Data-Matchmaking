@@ -99,8 +99,40 @@ class LinkPath(BaseModel):
     description: str
 
 
+class EmpiricalEvidence(StrEnum):
+    NOT_TESTED = "not_tested"
+    TESTED_SUCCESS = "tested_success"
+    TESTED_PARTIAL = "tested_partial"
+    TESTED_FAILED = "tested_failed"
+    UNKNOWN = "unknown"
+
+
+class SuitabilitySummary(BaseModel):
+    covered_needs: list[str] = Field(default_factory=list)
+    uncovered_needs: list[str] = Field(default_factory=list)
+    coverage_status: str = ""
+    time_status: Status = Status.NOT_EVALUATED
+    time_label: str = ""
+    time_detail: str = ""
+    periodicity_status: Status = Status.NOT_EVALUATED
+    periodicity_detail: str = ""
+    unit_status: Status = Status.NOT_EVALUATED
+    unit_detail: str = ""
+    unit_is_heuristic: bool = True
+
+
+class CompatibilitySummary(BaseModel):
+    link_kind: Literal["single", "direct", "indirect", "none", "unknown"] = "none"
+    link_label: str = ""
+    mapping_steps: int | None = None
+    shared_identifiers: list[str] = Field(default_factory=list)
+    join_plan: list[JoinStep] = Field(default_factory=list)
+    empirical_evidence: EmpiricalEvidence = EmpiricalEvidence.NOT_TESTED
+    empirical_detail: str = ""
+
+
 class LinkInfo(BaseModel):
-    kind: Literal["direct", "indirect", "none"]
+    kind: Literal["direct", "indirect", "none", "unknown"]
     label: str
     mapping_steps: int | None
     shared_identifiers: list[str]
@@ -165,6 +197,8 @@ class Combination(BaseModel):
     covered_needs: list[str] = Field(default_factory=list)
     uncovered_needs: list[str] = Field(default_factory=list)
     coverage_status: str = ""
+    suitability: SuitabilitySummary = Field(default_factory=SuitabilitySummary)
+    compatibility: CompatibilitySummary = Field(default_factory=CompatibilitySummary)
 
 
 class FurtherDataset(BaseModel):

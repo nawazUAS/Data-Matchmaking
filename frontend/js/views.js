@@ -326,10 +326,12 @@ function combinationCard(c) {
     members,
     c.members.length > 1 ? renderGraph(c.graph, `Verknüpfungspfad: ${c.members.map((m) => m.abbreviation).join(" und ")}`) : null,
     h("div", { class: "cols-3" },
-      h("div", {}, h("h4", { text: isSingle ? "Warum dieser Datensatz" : "Warum diese Kombination" }), bullets(c.reasons)),
+      h("div", {}, h("h4", { text: isSingle ? "Inhaltliche Eignung" : "Warum diese Kombination" }), bullets(c.reasons)),
       h("div", {}, h("h4", { text: "Einschränkungen" }), c.limitations.length ? bullets(c.limitations, "why--warn") : h("p", { class: "row__hint", text: "Keine weiteren Einschränkungen aus den Metadaten erkennbar." })),
-      h("div", {}, h("h4", { text: "Noch unbekannt" }), bullets(c.unknowns, "why--unk"))),
-    h("div", { class: "statusrow" }, timeCheck ? statusPill(timeCheck.status, isSingle ? "Zeitraum" : "Gemeinsamer Zeitraum") : null),
+      h("div", {}, h("h4", { text: "Technische Kompatibilität & Unbekanntes" }), bullets(c.unknowns, "why--unk"))),
+    h("div", { class: "statusrow" },
+      timeCheck ? statusPill(timeCheck.status, isSingle ? "Zeitraum" : "Gemeinsamer Zeitraum") : null,
+      statusPill("unknown", "Empirischer Join: nicht geprüft")),
     c.pairs.length ? details("Verknüpfungspfade und technische Details", c.pairs.map(pathBlock)) : null);
 }
 
